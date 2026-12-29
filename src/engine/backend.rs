@@ -26,6 +26,25 @@ pub struct Dfn3Backend {
 }
 
 impl Dfn3Backend {
+    /// Lightweight constructor (does not spin up the ML thread until `initialize()`).
+    pub fn uninitialized(sample_rate: f32) -> Self {
+        #[cfg(feature = "dfn3")]
+        {
+            Self {
+                latency: 0,
+                sample_rate,
+                worker: None,
+            }
+        }
+        #[cfg(not(feature = "dfn3"))]
+        {
+            Self {
+                latency: 0,
+                sample_rate,
+            }
+        }
+    }
+
     pub fn new(sample_rate: f32) -> Self {
         #[cfg(feature = "dfn3")]
         {

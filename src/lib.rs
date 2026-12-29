@@ -53,7 +53,7 @@ impl Default for ClearerVoice {
             capture_shared,
             sample_rate: sr,
             dry_align: DryAlign::new(MAX_CHANNELS, 16_384),
-            fast_backend: Dfn3Backend::new(sr),
+            fast_backend: Dfn3Backend::uninitialized(sr),
             hq_backend: HqOnnxBackend::new(),
             active_mode: BackendMode::FastDfn3,
             plosives: [PlosiveCatcher::new(sr), PlosiveCatcher::new(sr)],
