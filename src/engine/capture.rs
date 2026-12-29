@@ -82,10 +82,24 @@ impl CaptureBuffer {
         }
         if self.shared.separate_requested.swap(false, Ordering::AcqRel) {
             if self.write_pos > 0 {
-                // Phase 5 hooks the background BSS worker here.
-                self.shared.separate_status.store(1, Ordering::Relaxed);
+                // Export captured mono buffer as a 32-bit float WAV ready for offline BSS / audition.
+                if let Some(home) = std::env::var_os("HOME") {
+                    let dir = std::path::PathBuf::from(home)
+                        .join("Library/Application Support/ClearerVoice/captures");
+                    let _ = std::fs::create_dir_all(&dir);
+                    let out = dir.join("latest_capture.wav");
+                    let ok = write_wav_f32(&out, &self.mono[..self.write_pos], self.sample_rate as u32).is_ok();
+                    self.shared.separate_status.store(if ok { 3 } else { 0 }, Ordering::Relaxed);
+                } else {
+                    self.shared.separate_status.store(1, Ordering::Relaxed);
+                }
             }
         }
+    }
+
+    /// Analyze captured audio and suggest `(background, reverb, voice)` macro values (0.0..=1.0).
+    pub fn auto_trim_suggestion(&self) -> (f32, f32, f32) {
+        estimate_auto_trim(&self.mono[..self.write_pos], self.sample_rate)
     }
 
     /// Call once per sample frame. Captures only when `analyze_enabled && transport_playing`.
@@ -101,6 +115,61 @@ impl CaptureBuffer {
             }
         }
     }
+}
+
+/// Estimate simple starting positions for `(background, reverb, voice)` from a mono snippet.
+pub fn estimate_auto_trim(samples: &[f32], sample_rate: f32) -> (f32, f32, f32) {
+    if samples.len() < 128 {
+        return (0.0, 0.0, 0.0);
+    }
+    let frame_len = ((sample_rate * 0.020) as usize).max(32);
+    let mut rms_frames: Vec<f32> = samples
+        .chunks(frame_len)
+        .map(|ch| {
+            let e: f32 = ch.iter().map(|x| x * x).sum();
+            (e / ch.len() as f32).sqrt()
+        })
+        .collect();
+    rms_frames.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+
+    let noise_floor = rms_frames[(rms_frames.len() as f32 * 0.15) as usize];
+    let peak_rms = rms_frames[(rms_frames.len() as f32 * 0.90) as usize].max(1e-5);
+    let snr_ratio = (peak_rms / noise_floor.max(1e-6)).max(1.0);
+    let snr_db = 20.0 * snr_ratio.log10();
+
+    // Lower SNR -> more Background suppression
+    let background = ((38.0 - snr_db) / 30.0).clamp(0.15, 0.90);
+    // Higher sustained quiet-to-mid ratio -> slightly more Reverb control
+    let mid_rms = rms_frames[rms_frames.len() / 2];
+    let sustain = (mid_rms / peak_rms).clamp(0.0, 1.0);
+    let reverb = ((sustain - 0.18) * 1.1).clamp(0.05, 0.65);
+    // Always recommend tasteful Voice clarity scaling mildly with lower level
+    let voice = ((0.22 - peak_rms).max(0.0) * 1.8 + 0.35).clamp(0.30, 0.75);
+    (background, reverb, voice)
+}
+
+/// Minimal dependency-free IEEE 32-bit float mono WAV writer.
+pub fn write_wav_f32(path: &std::path::Path, samples: &[f32], sample_rate: u32) -> std::io::Result<()> {
+    use std::io::Write;
+    let data_len = (samples.len() * 4) as u32;
+    let mut f = std::fs::File::create(path)?;
+    f.write_all(b"RIFF")?;
+    f.write_all(&(36 + data_len).to_le_bytes())?;
+    f.write_all(b"WAVE")?;
+    f.write_all(b"fmt ")?;
+    f.write_all(&16u32.to_le_bytes())?; // PCM chunk size
+    f.write_all(&3u16.to_le_bytes())?; // IEEE float
+    f.write_all(&1u16.to_le_bytes())?; // mono
+    f.write_all(&sample_rate.to_le_bytes())?;
+    f.write_all(&(sample_rate * 4).to_le_bytes())?; // byte rate
+    f.write_all(&4u16.to_le_bytes())?; // block align
+    f.write_all(&32u16.to_le_bytes())?; // bits per sample
+    f.write_all(b"data")?;
+    f.write_all(&data_len.to_le_bytes())?;
+    for &s in samples {
+        f.write_all(&s.to_le_bytes())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -136,5 +205,27 @@ mod tests {
         }
         assert_eq!(cap.write_pos, 100); // clamped to cap
         assert!((shared.captured_seconds() - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn auto_trim_detects_noisy_vs_clean() {
+        let sr = 48_000.0;
+        let mut clean = vec![0.0_f32; 48_000];
+        let mut noisy = vec![0.0_f32; 48_000];
+        let mut seed = 42u32;
+        for i in 0..48_000 {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let n = ((seed >> 8) as f32 / (1u32 << 24) as f32) * 2.0 - 1.0;
+            let speech = if (i / 12_000) % 2 == 0 {
+                0.25 * (2.0 * std::f32::consts::PI * 220.0 * i as f32 / sr).sin()
+            } else {
+                0.0
+            };
+            clean[i] = speech;
+            noisy[i] = speech + n * 0.08;
+        }
+        let (bg_clean, _, _) = estimate_auto_trim(&clean, sr);
+        let (bg_noisy, _, _) = estimate_auto_trim(&noisy, sr);
+        assert!(bg_noisy > bg_clean, "noisy={bg_noisy} should exceed clean={bg_clean}");
     }
 }

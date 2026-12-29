@@ -108,14 +108,32 @@ impl EnhancerBackend for Dfn3Backend {
 }
 
 /// HQ (DPDFNet / ONNX Runtime) backend slot (Phase 5).
-/// Reports `is_available() == false` until model weights exist on disk.
+/// Checks for downloaded ONNX model weights on disk and reports availability to the UI.
 pub struct HqOnnxBackend {
     available: bool,
+    model_path: Option<std::path::PathBuf>,
 }
 
 impl HqOnnxBackend {
+    pub fn default_model_path() -> Option<std::path::PathBuf> {
+        let home = std::env::var_os("HOME")?;
+        Some(
+            std::path::PathBuf::from(home)
+                .join("Library/Application Support/ClearerVoice/models/dpdfnet.onnx"),
+        )
+    }
+
     pub fn new() -> Self {
-        Self { available: false }
+        let model_path = Self::default_model_path();
+        let available = model_path.as_ref().map(|p| p.is_file()).unwrap_or(false);
+        Self {
+            available,
+            model_path,
+        }
+    }
+
+    pub fn model_path(&self) -> Option<&std::path::Path> {
+        self.model_path.as_deref()
     }
 }
 

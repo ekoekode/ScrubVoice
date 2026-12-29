@@ -163,3 +163,61 @@ impl VoiceStrip {
         (s, reduction.clamp(0.0, 1.0))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiles::VoiceProfile;
+
+    #[test]
+    fn voice_strip_all_profiles_finite_and_tame_sibilance() {
+        let sr = 48_000.0;
+        let p = VoiceStripParams {
+            voice: 0.85,
+            warmth: 0.1,
+            breath: 0.3,
+            demud_trim: 0.5,
+            presence_trim: 0.5,
+            deess_trim: 0.7,
+            solo_demud: false,
+            solo_deess: false,
+        };
+
+        for prof in VoiceProfile::ALL {
+            let curve = prof.curve();
+            let mut strip = VoiceStrip::new(sr);
+            strip.update_filters(curve, p);
+            for i in 0..4_800 {
+                let x = 0.25 * (2.0 * std::f32::consts::PI * 240.0 * i as f32 / sr).sin();
+                let (y, _) = strip.process(x, curve, p);
+                assert!(y.is_finite(), "Non-finite output for profile {prof:?}");
+            }
+        }
+
+        // Verify de-esser ducks strong 6.6 kHz sibilance tone
+        let curve = VoiceProfile::Natural.curve();
+        let mut strip = VoiceStrip::new(sr);
+        let s_params = VoiceStripParams {
+            voice: 1.0,
+            warmth: 0.0,
+            breath: 0.0,
+            demud_trim: 0.5,
+            presence_trim: 0.5,
+            deess_trim: 1.0,
+            solo_demud: false,
+            solo_deess: false,
+        };
+        strip.update_filters(curve, s_params);
+        let mut in_e = 0.0_f32;
+        let mut out_e = 0.0_f32;
+        for i in 0..9_600 {
+            let x = 0.3 * (2.0 * std::f32::consts::PI * 6600.0 * i as f32 / sr).sin();
+            let (y, _) = strip.process(x, curve, s_params);
+            if i > 2_400 {
+                in_e += x * x;
+                out_e += y * y;
+            }
+        }
+        assert!(out_e < in_e * 0.5, "De-esser should duck sibilance: in={in_e}, out={out_e}");
+    }
+}

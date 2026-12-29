@@ -60,3 +60,20 @@ impl Leveler {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiles::VoiceProfile;
+
+    #[test]
+    fn leveler_respects_soft_ceiling() {
+        let mut lvl = Leveler::new(48_000.0);
+        let curve = VoiceProfile::BroadcastRadio.curve();
+        for i in 0..9_600 {
+            let x = 1.5 * (2.0 * std::f32::consts::PI * 220.0 * i as f32 / 48_000.0).sin();
+            let y = lvl.process(x, 1.0, 1.0, curve);
+            assert!(y.abs() <= 1.0, "Leveler exceeded 0 dBFS: {y}");
+        }
+    }
+}
