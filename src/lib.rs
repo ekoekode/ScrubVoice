@@ -68,9 +68,9 @@ impl Default for ClearerVoice {
 }
 
 impl Plugin for ClearerVoice {
-    const NAME: &'static str = "Clearer Voice";
+    const NAME: &'static str = "ScrubVoice";
     const VENDOR: &'static str = "Personal Audio";
-    const URL: &'static str = "https://example.invalid/clearer-voice";
+    const URL: &'static str = "https://ekoekode.github.io/ScrubVoice/";
     const EMAIL: &'static str = "dev@example.invalid";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
@@ -362,9 +362,9 @@ impl ClearerVoice {
 }
 
 impl ClapPlugin for ClearerVoice {
-    const CLAP_ID: &'static str = "com.personal.clearer-voice";
+    const CLAP_ID: &'static str = "com.personal.scrub-voice";
     const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Speech clarity plugin with DeepFilterNet 3 slot, de-reverb, voice profiles, and Invert mode");
+        Some("🧽 ScrubVoice — AI speech clarity plugin (DeepFilterNet 3-LL + DPDFNet 48 kHz)");
     const CLAP_MANUAL_URL: Option<&'static str> = Some(Self::URL);
     const CLAP_SUPPORT_URL: Option<&'static str> = Some(Self::URL);
     const CLAP_FEATURES: &'static [ClapFeature] = &[
@@ -376,7 +376,7 @@ impl ClapPlugin for ClearerVoice {
 }
 
 impl Vst3Plugin for ClearerVoice {
-    const VST3_CLASS_ID: [u8; 16] = *b"ClearerVoice0001";
+    const VST3_CLASS_ID: [u8; 16] = *b"ScrubVoice000001";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Restoration, Vst3SubCategory::Tools];
 }

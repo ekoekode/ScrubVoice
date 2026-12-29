@@ -1,9 +1,9 @@
 [package]
-name = "clearer_voice"
+name = "scrub_voice"
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-description = "Speech clarity VST3/CLAP plugin with DeepFilterNet 3 backend slot, de-reverb, voice profiles, Invert/Delta mode, and Capture-on-Play Analyze buffer."
+description = "🧽 ScrubVoice — speech clarity VST3/CLAP plugin with DeepFilterNet 3 Low-Latency, DPDFNet 48 kHz ONNX, Invert/Delta mode, and Capture-on-Play."
 
 [lib]
 crate-type = ["cdylib", "rlib"]

@@ -85,7 +85,7 @@ impl CaptureBuffer {
                 // Export captured mono buffer as a 32-bit float WAV ready for offline BSS / audition.
                 if let Some(home) = std::env::var_os("HOME") {
                     let dir = std::path::PathBuf::from(home)
-                        .join("Library/Application Support/ClearerVoice/captures");
+                        .join("Library/Application Support/ScrubVoice/captures");
                     let _ = std::fs::create_dir_all(&dir);
                     let out = dir.join("latest_capture.wav");
                     let ok = write_wav_f32(&out, &self.mono[..self.write_pos], self.sample_rate as u32).is_ok();

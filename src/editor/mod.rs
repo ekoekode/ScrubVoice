@@ -72,17 +72,17 @@ pub fn create(
         |_, _| {},
         move |egui_ctx, setter, _state| {
             let mut visuals = egui::Visuals::dark();
-            visuals.panel_fill = Color32::from_rgb(21, 22, 26);
-            visuals.widgets.inactive.bg_fill = Color32::from_rgb(33, 36, 44);
-            visuals.widgets.hovered.bg_fill = Color32::from_rgb(44, 48, 58);
-            visuals.selection.bg_fill = Color32::from_rgb(62, 198, 224);
+            visuals.panel_fill = Color32::from_rgb(22, 22, 20);
+            visuals.widgets.inactive.bg_fill = Color32::from_rgb(35, 35, 31);
+            visuals.widgets.hovered.bg_fill = Color32::from_rgb(47, 46, 41);
+            visuals.selection.bg_fill = Color32::from_rgb(245, 196, 81);
             egui_ctx.set_visuals(visuals);
 
-            let cyan = Color32::from_rgb(62, 198, 224);
-            let mint = Color32::from_rgb(92, 214, 162);
-            let amber = Color32::from_rgb(242, 180, 92);
-            let coral = Color32::from_rgb(240, 108, 96);
-            let subtle = Color32::from_rgb(138, 145, 158);
+            let cyan = Color32::from_rgb(245, 196, 81);   // Sponge Gold (hero Clean dial)
+            let mint = Color32::from_rgb(79, 209, 197);   // Soapy Seafoam (Polish)
+            let amber = Color32::from_rgb(255, 159, 92);  // Warm Tangerine (Room / Warmth)
+            let coral = Color32::from_rgb(240, 108, 96);  // Coral (Invert)
+            let subtle = Color32::from_rgb(154, 150, 140);
 
             egui::CentralPanel::default()
                 .frame(egui::Frame::central_panel(&egui_ctx.style()).inner_margin(egui::Margin::same(12)))
@@ -91,10 +91,10 @@ pub fn create(
                     // ── TOP BAR (minimal, 3 balanced zones) ─────────────────────
                     ui.horizontal(|ui| {
                         ui.label(
-                            egui::RichText::new("Clearer Voice")
+                            egui::RichText::new("🧽 ScrubVoice")
                                 .size(15.5)
                                 .strong()
-                                .color(Color32::from_rgb(240, 243, 248)),
+                                .color(Color32::from_rgb(244, 242, 236)),
                         );
 
                         ui.add_space(16.0);

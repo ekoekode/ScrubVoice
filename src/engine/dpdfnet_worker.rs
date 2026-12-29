@@ -50,9 +50,9 @@ impl DpdfnetWorker {
         let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<Result<(usize, usize), String>>(1);
 
         let worker = thread::Builder::new()
-            .name("clearer-voice-dpdfnet".to_string())
+            .name("scrub-voice-dpdfnet".to_string())
             .spawn(move || {
-                let env = match ort::init().with_name("clearer-voice").build() {
+                let env = match ort::init().with_name("scrub-voice").build() {
                     Ok(e) => e,
                     Err(e) => {
                         let _ = ready_tx.send(Err(format!("Failed to init ORT environment: {e}")));

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build release binary with DeepFilterNet 3 enabled and package macOS .vst3 / .clap bundles.
-# Keeps all build artifacts outside the clean git repo under ../../.cache/.
+# Build release binary with DeepFilterNet 3 Low-Latency + DPDFNet 48 kHz ONNX
+# and package macOS ScrubVoice.vst3 / ScrubVoice.clap bundles.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CACHE_DIR="$(cd "$REPO_DIR/../.." && pwd)/.cache"
-TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/clearer-voice-target}"
-OUT_DIR="$CACHE_DIR/ClearerVoice-bundles"
+TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/scrub-voice-target}"
+OUT_DIR="$CACHE_DIR/ScrubVoice-bundles"
 
 FEATURES="${FEATURES:-dfn3 dpdfnet}"
 PROFILE="release"
-LIB_NAME="libclearer_voice.dylib"
-PLUGIN_NAME="ClearerVoice"
+LIB_NAME="libscrub_voice.dylib"
+PLUGIN_NAME="ScrubVoice"
 
 echo "==> Building $PLUGIN_NAME ($PROFILE, features: $FEATURES)..."
 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$TARGET_DIR" \
@@ -42,9 +42,9 @@ cat > "$VST3_BUNDLE/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>English</string>
   <key>CFBundleExecutable</key><string>$PLUGIN_NAME</string>
-  <key>CFBundleIdentifier</key><string>com.personal.clearer-voice.vst3</string>
+  <key>CFBundleIdentifier</key><string>com.personal.scrub-voice.vst3</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>Clearer Voice</string>
+  <key>CFBundleName</key><string>ScrubVoice</string>
   <key>CFBundlePackageType</key><string>BNDL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>0.1.0</string>
@@ -67,9 +67,9 @@ cat > "$CLAP_BUNDLE/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>English</string>
   <key>CFBundleExecutable</key><string>$PLUGIN_NAME</string>
-  <key>CFBundleIdentifier</key><string>com.personal.clearer-voice.clap</string>
+  <key>CFBundleIdentifier</key><string>com.personal.scrub-voice.clap</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>Clearer Voice</string>
+  <key>CFBundleName</key><string>ScrubVoice</string>
   <key>CFBundlePackageType</key><string>BNDL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>0.1.0</string>

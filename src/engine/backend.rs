@@ -145,7 +145,7 @@ impl HqOnnxBackend {
     pub fn default_model_path() -> Option<std::path::PathBuf> {
         let user_path = std::env::var_os("HOME").map(|home| {
             std::path::PathBuf::from(home)
-                .join("Library/Application Support/ClearerVoice/models/dpdfnet.onnx")
+                .join("Library/Application Support/ScrubVoice/models/dpdfnet.onnx")
         });
         if let Some(ref p) = user_path {
             if p.is_file() {
@@ -153,7 +153,7 @@ impl HqOnnxBackend {
             }
         }
         let sys_path =
-            std::path::PathBuf::from("/Library/Application Support/ClearerVoice/models/dpdfnet.onnx");
+            std::path::PathBuf::from("/Library/Application Support/ScrubVoice/models/dpdfnet.onnx");
         if sys_path.is_file() {
             return Some(sys_path);
         }

@@ -538,22 +538,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
-name = "clearer_voice"
-version = "0.1.0"
-dependencies = [
- "approx",
- "atomic_float",
- "deep_filter",
- "ndarray 0.15.6",
- "nih_plug",
- "nih_plug_egui",
- "ort",
- "realfft",
- "rtrb 0.3.6",
- "rubato",
-]
-
-[[package]]
 name = "clipboard-win"
 version = "5.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2976,6 +2960,22 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "scrub_voice"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "atomic_float",
+ "deep_filter",
+ "ndarray 0.15.6",
+ "nih_plug",
+ "nih_plug_egui",
+ "ort",
+ "realfft",
+ "rtrb 0.3.6",
+ "rubato",
+]
 
 [[package]]
 name = "security-framework"

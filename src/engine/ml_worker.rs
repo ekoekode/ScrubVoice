@@ -52,7 +52,7 @@ impl Dfn3Worker {
         let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<Result<(usize, usize), String>>(1);
 
         let worker = thread::Builder::new()
-            .name("clearer-voice-dfn3".to_string())
+            .name("scrub-voice-dfn3".to_string())
             .spawn(move || {
                 // Build DfTract directly on the worker thread (DfTract contains Rc / !Send OpState).
                 let df_params = DfParams::default();

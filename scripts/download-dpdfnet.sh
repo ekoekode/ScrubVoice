@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Download Ceva-IP/DPDFNet 48 kHz HR ONNX model (Apache-2.0, ~10 MB) for the HQ/Reverb AI slot.
-MODEL_DIR="$HOME/Library/Application Support/ClearerVoice/models"
+# Download Ceva-IP/DPDFNet 48 kHz HR ONNX model (Apache-2.0, ~10 MB) for ScrubVoice HQ mode.
+MODEL_DIR="$HOME/Library/Application Support/ScrubVoice/models"
 OUT_PATH="$MODEL_DIR/dpdfnet.onnx"
 URL="https://huggingface.co/Ceva-IP/DPDFNet/resolve/main/onnx/dpdfnet2_48khz_hr.onnx"
 
