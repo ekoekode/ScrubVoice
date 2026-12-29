@@ -205,7 +205,7 @@ pub fn create(
 
                     // ── HERO CENTER STAGE (fixed grid columns — zero overflow!) ─
                     let total_w = ui.available_width();
-                    let col_w = ((total_w - 60.0) / 3.0).max(110.0);
+                    let col_w = ((total_w - 92.0) / 3.0).max(100.0);
                     ui.horizontal_top(|ui| {
                         knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 132.0);
                         ui.add_space(8.0);
@@ -369,7 +369,7 @@ pub fn create(
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui
-                                .button(if open { "Less ▴" } else { "More ▾" })
+                                .button(if open { "Less -" } else { "More +" })
                                 .clicked()
                             {
                                 open = !open;
@@ -385,17 +385,18 @@ pub fn create(
                             .fill(Color32::from_rgb(28, 30, 37))
                             .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(44, 48, 57)))
                             .corner_radius(10.0)
-                            .inner_margin(egui::Margin::same(14))
+                            .inner_margin(egui::Margin::same(10))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    knobs::rotary_knob(ui, setter, &params.warmth, "Warmth", amber, 44.0, 0.0, false);
-                                    knobs::rotary_knob(ui, setter, &params.breath, "Breath", cyan, 44.0, 0.0, false);
-                                    knobs::rotary_knob(ui, setter, &params.reverb, "Room", amber, 44.0, 0.0, params.reverb_bypass.value());
-                                    knobs::rotary_knob(ui, setter, &params.demud_trim, "De-Mud", mint, 44.0, 0.0, false);
-                                    knobs::rotary_knob(ui, setter, &params.presence_trim, "Presence", mint, 44.0, 0.0, false);
-                                    knobs::rotary_knob(ui, setter, &params.deess_trim, "De-Ess", mint, 44.0, 0.0, false);
-                                    knobs::rotary_knob(ui, setter, &params.level_density, "Level", amber, 44.0, 0.0, false);
-                                    knobs::rotary_knob(ui, setter, &params.output_gain_db, "Out", subtle, 44.0, 0.0, false);
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    knobs::rotary_knob(ui, setter, &params.warmth, "Warmth", amber, 36.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.breath, "Breath", cyan, 36.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.reverb, "Room", amber, 36.0, 0.0, params.reverb_bypass.value());
+                                    knobs::rotary_knob(ui, setter, &params.demud_trim, "De-Mud", mint, 36.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.presence_trim, "Pres", mint, 36.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.deess_trim, "De-Ess", mint, 36.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.level_density, "Level", amber, 36.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.output_gain_db, "Out", subtle, 36.0, 0.0, false);
                                 });
                                 ui.add_space(8.0);
                                 ui.horizontal(|ui| {
