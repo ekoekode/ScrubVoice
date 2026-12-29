@@ -2,6 +2,15 @@
 
 Rust VST3 / CLAP speech clarity plugin built with `nih-plug` and `nih_plug_egui`.
 
+## Quick Install (macOS)
+Paste this one-liner in Terminal to install `ClearerVoice.vst3` and `ClearerVoice.clap`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ekoekode/ClearerVoice/main/install.sh | bash
+```
+
+Homepage: https://ekoekode.github.io/ClearerVoice/
+
 ## Implemented (v0.1 Scaffold)
 - **3 Hero Knobs:** `Background`, `Reverb`, `Voice`
 - **Secondary Row:** `Warmth / Body`, `Breath / Mouth`, `Mix`

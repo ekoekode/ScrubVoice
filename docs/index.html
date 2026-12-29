@@ -268,10 +268,13 @@ footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-s
 <section id="install">
   <div class="wrap">
     <span class="tag">Install</span>
-    <h2>macOS Installer &amp; Bundles</h2>
-    <p class="sub">Build the double-clickable <code>ClearerVoice-Installer-0.1.0.pkg</code> package to install both <code>ClearerVoice.vst3</code> and <code>ClearerVoice.clap</code> into your system audio plug-in folders.</p>
-    <pre><code>./scripts/build-installer.sh
-open ../../.cache/ClearerVoice-bundles/ClearerVoice-Installer-0.1.0.pkg</code></pre>
+    <h2>One-line macOS install</h2>
+    <p class="sub">Paste this in Terminal to download and install both <code>ClearerVoice.vst3</code> and <code>ClearerVoice.clap</code>—no Rust toolchain or git clone needed.</p>
+    <div style="display:flex;align-items:center;gap:12px;background:#151820;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:22px;flex-wrap:wrap">
+      <code id="install-cmd" style="font-family:var(--mono);font-size:13.5px;color:#dbe7f3;flex:1;min-width:240px;overflow-x:auto;white-space:nowrap">curl -fsSL https://raw.githubusercontent.com/ekoekode/ClearerVoice/main/install.sh | bash</code>
+      <button class="pill active" onclick="navigator.clipboard.writeText(document.getElementById('install-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1800)">Copy</button>
+    </div>
+    <p style="margin-top:14px;font-size:14px;color:var(--mute)">Prefer a double-click? <a href="https://github.com/ekoekode/ClearerVoice/releases/latest" style="color:var(--cyan);text-decoration:underline">Download the .pkg installer from Releases</a>.</p>
   </div>
 </section>
 
