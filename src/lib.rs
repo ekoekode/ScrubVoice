@@ -292,7 +292,10 @@ impl Plugin for ClearerVoice {
                 in_peak = in_peak.max(raw.abs());
                 mono_sum += raw;
 
-                let dry_aligned = self.dry_align.process_sample(ch, raw);
+                let dry_aligned = self.dry_align.process_sample(
+                    ch,
+                    if global_bypass { raw } else { mid_after_plosive },
+                );
 
                 if global_bypass {
                     *sample = dry_aligned;
@@ -312,11 +315,11 @@ impl Plugin for ClearerVoice {
                 let after_voice = self.levelers[ch].process(after_strip, voice_amt, level_density, curve);
                 voice_red_peak = voice_red_peak.max(v_red);
 
-                // Normal vs. Invert (Delta) routing
+                // Normal vs. Invert (Delta) routing — always compare latency-aligned signals
                 let out = if invert {
                     match scope {
                         InvertScope::FullChain => dry_aligned - after_voice,
-                        InvertScope::Background => after_plosive - after_bg,
+                        InvertScope::Background => dry_aligned - after_bg,
                         InvertScope::Reverb => after_bg - after_rev,
                         InvertScope::Voice => after_rev - after_voice,
                     }
