@@ -1,5 +1,8 @@
 use crate::params::BackendMode;
 
+#[cfg(feature = "dfn3")]
+use super::ml_worker::Dfn3Worker;
+
 /// Pluggable neural speech enhancement backend trait.
 /// Both `Fast (DeepFilterNet 3)` and `HQ (DPDFNet / ONNX)` sit behind this interface.
 pub trait EnhancerBackend: Send {
@@ -12,24 +15,34 @@ pub trait EnhancerBackend: Send {
     fn process_sample(&mut self, input: f32, background_amount: f32) -> (f32, f32);
 }
 
-/// Placeholder Fast (DFN3) backend used when compiled without `--features dfn3`
-/// so DSP tests and UI development stay fast.
-/// When `--features dfn3` is enabled in Phase 2, swap in the `tract` lock-free worker.
+/// Fast (DeepFilterNet 3) backend.
+/// - With `--features dfn3`: runs real `DfTract` inference on a lock-free background thread.
+/// - Without `--features dfn3`: exact passthrough so DSP null tests run instantaneously.
 pub struct Dfn3Backend {
     latency: usize,
     sample_rate: f32,
+    #[cfg(feature = "dfn3")]
+    worker: Option<Dfn3Worker>,
 }
 
 impl Dfn3Backend {
     pub fn new(sample_rate: f32) -> Self {
-        let latency = if cfg!(feature = "dfn3") {
-            (sample_rate * 0.030).round() as usize // ~30 ms DFN3 algorithmic latency
-        } else {
-            0
-        };
-        Self {
-            latency,
-            sample_rate,
+        #[cfg(feature = "dfn3")]
+        {
+            let worker = Dfn3Worker::new(sample_rate).ok();
+            let latency = worker.as_ref().map(|w| w.latency_samples()).unwrap_or(0);
+            Self {
+                latency,
+                sample_rate,
+                worker,
+            }
+        }
+        #[cfg(not(feature = "dfn3"))]
+        {
+            Self {
+                latency: 0,
+                sample_rate,
+            }
         }
     }
 
@@ -48,13 +61,29 @@ impl EnhancerBackend for Dfn3Backend {
     }
 
     fn is_available(&self) -> bool {
-        cfg!(feature = "dfn3")
+        #[cfg(feature = "dfn3")]
+        {
+            self.worker.is_some()
+        }
+        #[cfg(not(feature = "dfn3"))]
+        {
+            false
+        }
     }
 
-    fn reset(&mut self) {}
+    fn reset(&mut self) {
+        #[cfg(feature = "dfn3")]
+        if let Some(w) = &mut self.worker {
+            w.reset();
+        }
+    }
 
-    fn process_sample(&mut self, input: f32, _background_amount: f32) -> (f32, f32) {
-        // Exact passthrough when `dfn3` feature is off, so Invert nulls to < -90 dBFS.
+    fn process_sample(&mut self, input: f32, background_amount: f32) -> (f32, f32) {
+        #[cfg(feature = "dfn3")]
+        if let Some(w) = &mut self.worker {
+            return w.process_sample(input, background_amount);
+        }
+        let _ = background_amount;
         (input, 0.0)
     }
 }
