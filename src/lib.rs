@@ -125,6 +125,7 @@ impl Plugin for ClearerVoice {
             .clamp(1, MAX_CHANNELS);
         self.fast_backend = Dfn3Backend::new(sr, ch_count);
         self.hq_backend = HqOnnxBackend::new();
+        self.hq_backend.init_workers(sr, ch_count);
         self.plosives = [PlosiveCatcher::new(sr), PlosiveCatcher::new(sr)];
         self.dereverbs = [DeReverb::new(sr), DeReverb::new(sr)];
         self.voice_strips = [VoiceStrip::new(sr), VoiceStrip::new(sr)];

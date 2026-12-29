@@ -127,11 +127,18 @@ impl EnhancerBackend for Dfn3Backend {
     }
 }
 
-/// HQ (DPDFNet / ONNX Runtime) backend slot (Phase 5).
+#[cfg(feature = "dpdfnet")]
+use super::dpdfnet_worker::DpdfnetWorker;
+
+/// HQ (DPDFNet 48 kHz / ONNX Runtime) backend slot (Phase 5).
 /// Checks for downloaded ONNX model weights on disk and reports availability to the UI.
+/// When compiled with `--features dpdfnet`, runs real per-channel DPDFNet inference.
 pub struct HqOnnxBackend {
     available: bool,
+    latency: usize,
     model_path: Option<std::path::PathBuf>,
+    #[cfg(feature = "dpdfnet")]
+    workers: Vec<DpdfnetWorker>,
 }
 
 impl HqOnnxBackend {
@@ -148,8 +155,33 @@ impl HqOnnxBackend {
         let available = model_path.as_ref().map(|p| p.is_file()).unwrap_or(false);
         Self {
             available,
+            latency: 0,
             model_path,
+            #[cfg(feature = "dpdfnet")]
+            workers: Vec::new(),
         }
+    }
+
+    pub fn init_workers(&mut self, sample_rate: f32, channels: usize) {
+        #[cfg(feature = "dpdfnet")]
+        {
+            self.workers.clear();
+            self.latency = 0;
+            if let Some(path) = self.model_path.as_deref() {
+                if path.is_file() {
+                    let ch_count = channels.max(1);
+                    for _ in 0..ch_count {
+                        if let Ok(w) = DpdfnetWorker::new(sample_rate, path) {
+                            self.workers.push(w);
+                        }
+                    }
+                    self.latency = self.workers.first().map(|w| w.latency_samples()).unwrap_or(0);
+                    self.available = !self.workers.is_empty();
+                }
+            }
+        }
+        #[cfg(not(feature = "dpdfnet"))]
+        let _ = (sample_rate, channels);
     }
 
     pub fn model_path(&self) -> Option<&std::path::Path> {
@@ -169,23 +201,33 @@ impl EnhancerBackend for HqOnnxBackend {
     }
 
     fn latency_samples(&self) -> usize {
-        0
+        self.latency
     }
 
     fn is_available(&self) -> bool {
         self.available
     }
 
-    fn reset(&mut self) {}
+    fn reset(&mut self) {
+        #[cfg(feature = "dpdfnet")]
+        for w in &mut self.workers {
+            w.reset();
+        }
+    }
 
     fn process_sample(
         &mut self,
-        _ch: usize,
+        ch: usize,
         input: f32,
-        _background: f32,
-        _reverb: f32,
+        background: f32,
+        reverb: f32,
         _voice: f32,
     ) -> (f32, f32) {
+        #[cfg(feature = "dpdfnet")]
+        if let Some(w) = self.workers.get_mut(ch) {
+            return w.process_sample(input, background.max(reverb));
+        }
+        let _ = (ch, background, reverb);
         (input, 0.0)
     }
 }

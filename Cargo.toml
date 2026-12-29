@@ -18,6 +18,12 @@ dfn3 = [
   "dep:rubato",
   "dep:rtrb",
 ]
+# Enable real ONNX Runtime DPDFNet 48 kHz de-reverb/enhancement worker (Apache-2.0 model)
+dpdfnet = [
+  "dep:ort",
+  "dep:realfft",
+  "dep:rtrb",
+]
 
 [dependencies]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = ["standalone"] }
@@ -29,6 +35,9 @@ deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet.git", tag = "v0
 ndarray = { version = "0.15", optional = true }
 rubato = { version = "=0.14.1", optional = true }
 rtrb = { version = "0.3", optional = true }
+# Optional Phase 5 ONNX Runtime dependencies (behind `dpdfnet` feature)
+ort = { version = "2.0.0-rc.10", optional = true, features = ["download-binaries", "copy-dylibs"] }
+realfft = { version = "3.5", optional = true }
 
 [dev-dependencies]
 approx = "0.5"
