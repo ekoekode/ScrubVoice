@@ -72,9 +72,9 @@ pub fn create(
         |_, _| {},
         move |egui_ctx, setter, _state| {
             let mut visuals = egui::Visuals::dark();
-            visuals.panel_fill = Color32::from_rgb(22, 22, 20);
-            visuals.widgets.inactive.bg_fill = Color32::from_rgb(35, 35, 31);
-            visuals.widgets.hovered.bg_fill = Color32::from_rgb(47, 46, 41);
+            visuals.panel_fill = Color32::from_rgb(20, 21, 24);
+            visuals.widgets.inactive.bg_fill = Color32::from_rgb(30, 32, 37);
+            visuals.widgets.hovered.bg_fill = Color32::from_rgb(40, 43, 50);
             visuals.selection.bg_fill = Color32::from_rgb(245, 196, 81);
             egui_ctx.set_visuals(visuals);
 
@@ -82,7 +82,7 @@ pub fn create(
             let mint = Color32::from_rgb(79, 209, 197);   // Soapy Seafoam (Polish)
             let amber = Color32::from_rgb(255, 159, 92);  // Warm Tangerine (Room / Warmth)
             let coral = Color32::from_rgb(240, 108, 96);  // Coral (Invert)
-            let subtle = Color32::from_rgb(154, 150, 140);
+            let subtle = Color32::from_rgb(142, 147, 158);
 
             egui::CentralPanel::default()
                 .frame(egui::Frame::central_panel(&egui_ctx.style()).inner_margin(egui::Margin::same(12)))

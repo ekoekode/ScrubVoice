@@ -303,7 +303,7 @@ impl Plugin for ClearerVoice {
                     continue;
                 }
 
-                let after_plosive = mid_after_plosive;
+                let _after_plosive = mid_after_plosive;
                 let after_bg = mid_after_bg;
 
                 // Stage 2: De-Reverb
