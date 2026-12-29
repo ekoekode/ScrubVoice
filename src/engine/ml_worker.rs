@@ -69,8 +69,8 @@ impl Dfn3Worker {
                 let hop = model.hop_size;
                 let model_lookahead = model.lookahead * hop;
                 let host_hop = ((hop as f32) * (host_sr / DFN_SR)).round().max(1.0) as usize;
-                // Prime output buffer with 2 hops of silence so the audio thread never falls back to raw input
-                let prime = host_hop * 2;
+                // Prime 6 hops (60 ms) to absorb Resolve Fairlight 512/1024/2048-sample bursts without underruns.
+                let prime = host_hop * 6;
                 for _ in 0..prime {
                     let _ = out_tx.push(0.0);
                 }
@@ -155,8 +155,8 @@ impl Dfn3Worker {
                 s
             }
             Err(_) => {
-                // Never leak raw unprocessed audio on a brief jitter; gently decay last frame.
-                self.last_out *= 0.98;
+                // Smooth hold decay on rare jitter instead of sharp choppy dropouts.
+                self.last_out *= 0.998;
                 self.last_out
             }
         };
@@ -173,7 +173,7 @@ impl Dfn3Worker {
         self.voice_amt.store(0.0, Ordering::Relaxed);
 
         // Drain prime silence before measuring
-        let skip = self.host_hop * 2;
+        let skip = self.host_hop * 6;
         let mut collected = Vec::with_capacity(input.len() + skip);
         let chunk = HOP_48K;
         let mut idx = 0;
@@ -209,7 +209,11 @@ impl Dfn3Worker {
 
     pub fn reset(&mut self) {
         self.last_out = 0.0;
-        while self.out_rx.pop().is_ok() {}
+        // Re-prime input with silence so playback start/seek stays aligned without draining out_rx dry.
+        let prime = self.host_hop * 6;
+        for _ in 0..prime {
+            let _ = self.in_tx.push(0.0);
+        }
     }
 }
 
@@ -258,7 +262,7 @@ fn run_worker(
         }
 
         if filled < host_hop {
-            thread::sleep(Duration::from_micros(250));
+            thread::sleep(Duration::from_micros(50));
             continue;
         }
         filled = 0;

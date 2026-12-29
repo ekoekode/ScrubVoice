@@ -28,6 +28,7 @@ pub struct DpdfnetWorker {
     shutdown: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     latency_samples: usize,
+    host_hop: usize,
 }
 
 impl DpdfnetWorker {
@@ -45,7 +46,7 @@ impl DpdfnetWorker {
         let wet_c = wet_mix.clone();
         let red_c = last_reduction.clone();
         let shut_c = shutdown.clone();
-        let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<Result<usize, String>>(1);
+        let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<Result<(usize, usize), String>>(1);
 
         let worker = thread::Builder::new()
             .name("clearer-voice-dpdfnet".to_string())
@@ -79,13 +80,13 @@ impl DpdfnetWorker {
                 };
 
                 let host_hop = ((HOP_LEN as f32) * (host_sr / DPDF_SR)).round().max(1.0) as usize;
-                let prime = host_hop * 2;
+                let prime = host_hop * 6;
                 for _ in 0..prime {
                     let _ = out_tx.push(0.0);
                 }
                 let latency_samples =
                     ((WIN_LEN as f32) * (host_sr / DPDF_SR)).round() as usize + prime;
-                let _ = ready_tx.send(Ok(latency_samples));
+                let _ = ready_tx.send(Ok((latency_samples, host_hop)));
 
                 run_dpdfnet_loop(
                     &mut session,
@@ -101,7 +102,7 @@ impl DpdfnetWorker {
             })
             .map_err(|e| format!("Failed to spawn DPDFNet worker: {e}"))?;
 
-        let latency_samples = ready_rx
+        let (latency_samples, host_hop) = ready_rx
             .recv()
             .map_err(|_| "DPDFNet worker exited during init".to_string())??;
 
@@ -114,6 +115,7 @@ impl DpdfnetWorker {
             shutdown,
             worker: Some(worker),
             latency_samples,
+            host_hop,
         })
     }
 
@@ -133,7 +135,7 @@ impl DpdfnetWorker {
                 s
             }
             Err(_) => {
-                self.last_out *= 0.98;
+                self.last_out *= 0.998;
                 self.last_out
             }
         };
@@ -142,7 +144,10 @@ impl DpdfnetWorker {
 
     pub fn reset(&mut self) {
         self.last_out = 0.0;
-        while self.out_rx.pop().is_ok() {}
+        let prime = self.host_hop * 6;
+        for _ in 0..prime {
+            let _ = self.in_tx.push(0.0);
+        }
     }
 }
 
@@ -238,7 +243,7 @@ fn run_dpdfnet_loop(
             }
         }
         if filled < host_hop {
-            thread::sleep(Duration::from_micros(250));
+            thread::sleep(Duration::from_micros(50));
             continue;
         }
         filled = 0;
