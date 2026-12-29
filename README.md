@@ -9,7 +9,9 @@ Paste this one-liner in Terminal to install `ClearerVoice.vst3` and `ClearerVoic
 curl -fsSL https://raw.githubusercontent.com/ekoekode/ClearerVoice/main/install.sh | bash
 ```
 
-Homepage: https://ekoekode.github.io/ClearerVoice/
+**Direct prebuilt installer download (28 MB):** [ClearerVoice-Installer-0.1.0.pkg](https://github.com/ekoekode/ClearerVoice/releases/download/v0.1.0/ClearerVoice-Installer-0.1.0.pkg)
+
+**Homepage:** https://ekoekode.github.io/ClearerVoice/
 
 ## Implemented (v0.1 Scaffold)
 - **3 Hero Knobs:** `Background`, `Reverb`, `Voice`
