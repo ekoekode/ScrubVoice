@@ -145,8 +145,8 @@ footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-s
     </div>
     <div class="trust">
       <span>MIT / Apache-2.0 core</span>
-      <span>29 MB self-contained binary</span>
-      <span>48 kHz neural engine</span>
+      <span>53 MB all-in-one installer</span>
+      <span>DFN3 + DPDFNet 48 kHz</span>
       <span>Zero Python or GPU required</span>
     </div>
 
@@ -177,10 +177,9 @@ footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-s
             </div>
           </div>
 
-          <div class="knobs-row">
-            <div class="knob" data-label="Background" data-color="#3ec6e0" data-def="45"></div>
-            <div class="knob" data-label="Reverb" data-color="#f0a94e" data-def="25"></div>
-            <div class="knob" data-label="Voice" data-color="#59d19e" data-def="55"></div>
+          <div class="knobs-row" style="grid-template-columns:repeat(2,1fr);max-width:460px;margin:0 auto">
+            <div class="knob" data-label="Clean (AI)" data-color="#3ec6e0" data-def="50"></div>
+            <div class="knob" data-label="Voice" data-color="#59d19e" data-def="35"></div>
           </div>
 
           <div class="cap-strip">
@@ -200,10 +199,10 @@ footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-s
 
 <div class="band">
   <div class="wrap">
-    <div><strong>-40.0 dB</strong><span>Measured DFN3 noise drop</span></div>
-    <div><strong>6 Profiles</strong><span>Tuned speech EQ curves</span></div>
-    <div><strong>8 / 8</strong><span>Passing DSP &amp; ML tests</span></div>
-    <div><strong>VST3 + CLAP</strong><span>Ad-hoc signed macOS bundles</span></div>
+    <div><strong>Uncapped</strong><span>DFN3 noise removal</span></div>
+    <div><strong>2 AI Engines</strong><span>DFN3 + DPDFNet 48 kHz</span></div>
+    <div><strong>60 ms Buffer</strong><span>Fairlight-safe prebuffer</span></div>
+    <div><strong>VST3 + CLAP</strong><span>All-in-one macOS .pkg</span></div>
   </div>
 </div>
 
@@ -241,8 +240,8 @@ footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-s
       </div>
       <div class="fc">
         <div class="ic">⇄</div>
-        <h3>Fast / HQ Backend Slot</h3>
-        <p>Bundled <strong>Fast (DFN3)</strong> backend by default, plus a pluggable <strong>HQ</strong> slot that detects <code>dpdfnet.onnx</code> weights on disk.</p>
+        <h3>Fast / HQ Dual-AI Switch</h3>
+        <p>Toggle between bundled <strong>Fast (DeepFilterNet 3)</strong> and <strong>HQ (DPDFNet 48 kHz ONNX)</strong>—both models and runtime install together inside the <code>.pkg</code>.</p>
       </div>
     </div>
   </div>
@@ -274,7 +273,7 @@ footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-s
       <code id="install-cmd" style="font-family:var(--mono);font-size:13.5px;color:#dbe7f3;flex:1;min-width:240px;overflow-x:auto;white-space:nowrap">curl -fsSL https://raw.githubusercontent.com/ekoekode/ClearerVoice/main/install.sh | bash</code>
       <button class="pill active" onclick="navigator.clipboard.writeText(document.getElementById('install-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1800)">Copy</button>
     </div>
-    <p style="margin-top:14px;font-size:14px;color:var(--mute)">Prefer a double-click? <a href="https://github.com/ekoekode/ClearerVoice/releases/download/v0.1.0/ClearerVoice-Installer-0.1.0.pkg" style="color:var(--cyan);text-decoration:underline">Download ClearerVoice-Installer-0.1.0.pkg (28 MB)</a>.</p>
+    <p style="margin-top:14px;font-size:14px;color:var(--mute)">Prefer a double-click? <a href="https://github.com/ekoekode/ClearerVoice/releases/download/v0.1.0/ClearerVoice-Installer-0.1.0.pkg" style="color:var(--cyan);text-decoration:underline">Download ClearerVoice-Installer-0.1.0.pkg (53 MB, includes both AI models)</a>.</p>
   </div>
 </section>
 
