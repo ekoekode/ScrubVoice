@@ -232,6 +232,9 @@ fn run_worker(
     host_hop: usize,
 ) {
     let hop = model.hop_size;
+    let lookahead_samples = model.lookahead * hop;
+    let mut bypass_delay = vec![0.0_f32; lookahead_samples.max(1)];
+    let mut bypass_pos = 0_usize;
     let mut host_in = vec![0.0_f32; host_hop];
     let mut host_out = vec![0.0_f32; host_hop];
     let mut noisy_48k = Array2::<f32>::zeros((1, hop));
@@ -274,12 +277,29 @@ fn run_worker(
 
         let in_rms = rms(noisy_48k.as_slice().unwrap());
         if target_atten < 0.05 {
-            enh_48k
-                .as_slice_mut()
-                .unwrap()
-                .copy_from_slice(noisy_48k.as_slice().unwrap());
+            // Keep exact model lookahead delay even when bypassed so Invert nulls cleanly at 0%.
+            let n_slice = noisy_48k.as_slice().unwrap();
+            let e_slice = enh_48k.as_slice_mut().unwrap();
+            if lookahead_samples == 0 {
+                e_slice.copy_from_slice(n_slice);
+            } else {
+                for i in 0..hop {
+                    let out = bypass_delay[bypass_pos];
+                    bypass_delay[bypass_pos] = n_slice[i];
+                    bypass_pos = (bypass_pos + 1) % lookahead_samples;
+                    e_slice[i] = out;
+                }
+            }
             last_reduction.store(0.0, Ordering::Relaxed);
         } else {
+            // Keep bypass delay buffer primed with latest input for click-free transitions back to 0%.
+            if lookahead_samples > 0 {
+                let n_slice = noisy_48k.as_slice().unwrap();
+                for &s in n_slice {
+                    bypass_delay[bypass_pos] = s;
+                    bypass_pos = (bypass_pos + 1) % lookahead_samples;
+                }
+            }
             let n_view: ArrayView2<f32> = noisy_48k.view();
             let e_view: ArrayViewMut2<f32> = enh_48k.view_mut();
             let _ = model.process(n_view, e_view);
