@@ -189,7 +189,14 @@ pub fn create(
                     });
                 });
 
-                ui.add_space(6.0);
+                ui.add_space(4.0);
+                let active_desc = if params.backend_mode.value() == BackendMode::FastDfn3 {
+                    "Active AI: DeepFilterNet 3 (fast, low-CPU noise removal). All extra DSP starts OFF."
+                } else {
+                    "Active AI: DPDFNet 48 kHz ONNX (heavier neural noise & room cleanup). All extra DSP starts OFF."
+                };
+                ui.label(egui::RichText::new(active_desc).small().weak());
+                ui.add_space(4.0);
                 ui.separator();
                 ui.add_space(10.0);
 
@@ -200,7 +207,7 @@ pub fn create(
 
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            // Clean (single primary DeepFilterNet 3 knob)
+                            // Clean (single primary DeepFilterNet 3 / DPDFNet AI knob)
                             ui.vertical(|ui| {
                                 knobs::rotary_knob(
                                     ui,
@@ -212,30 +219,32 @@ pub fn create(
                                     meters.bg_reduction.load(Ordering::Relaxed),
                                     params.background_bypass.value(),
                                 );
+                                ui.label(egui::RichText::new("Removes noise").small().weak());
                                 ui.horizontal(|ui| {
                                     let b = params.background_bypass.value();
-                                    if ui.small_button(if b { "Off" } else { "On" }).clicked() {
+                                    if ui.small_button(if b { "OFF" } else { "ON" }).clicked() {
                                         setter.set_parameter(&params.background_bypass, !b);
                                     }
                                 });
                             });
                             ui.add_space(26.0);
 
-                            // Voice (optional gentle clarity polish)
+                            // Voice (optional gentle clarity polish — OFF by default)
                             ui.vertical(|ui| {
                                 knobs::rotary_knob(
                                     ui,
                                     setter,
                                     &params.voice,
-                                    "Voice",
+                                    "Voice (DSP)",
                                     voice_color,
                                     82.0,
                                     meters.voice_reduction.load(Ordering::Relaxed),
                                     params.voice_bypass.value(),
                                 );
+                                ui.label(egui::RichText::new("EQ + de-ess + level").small().weak());
                                 ui.horizontal(|ui| {
                                     let b = params.voice_bypass.value();
-                                    if ui.small_button(if b { "Off" } else { "On" }).clicked() {
+                                    if ui.small_button(if b { "OFF" } else { "ON" }).clicked() {
                                         setter.set_parameter(&params.voice_bypass, !b);
                                     }
                                 });

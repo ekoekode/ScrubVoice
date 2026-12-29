@@ -194,13 +194,13 @@ impl Default for ClearerVoiceParams {
         Self {
             editor_state: EguiState::from_size(820, 520),
 
-            background: FloatParam::new("Background", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
+            background: FloatParam::new("Clean (AI)", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit("%")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage())
                 .with_smoother(SmoothingStyle::Linear(15.0)),
 
-            background_bypass: BoolParam::new("Background Bypass", false),
+            background_bypass: BoolParam::new("Clean (AI) Bypass", false),
 
             reverb: FloatParam::new("Reverb", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit("%")
@@ -208,7 +208,7 @@ impl Default for ClearerVoiceParams {
                 .with_string_to_value(formatters::s2v_f32_percentage())
                 .with_smoother(SmoothingStyle::Linear(15.0)),
 
-            reverb_bypass: BoolParam::new("Reverb Bypass", false),
+            reverb_bypass: BoolParam::new("Reverb Bypass", true),
 
             voice: FloatParam::new("Voice", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit("%")
@@ -216,7 +216,7 @@ impl Default for ClearerVoiceParams {
                 .with_string_to_value(formatters::s2v_f32_percentage())
                 .with_smoother(SmoothingStyle::Linear(15.0)),
 
-            voice_bypass: BoolParam::new("Voice Bypass", false),
+            voice_bypass: BoolParam::new("Voice Bypass", true),
 
             warmth: FloatParam::new("Warmth / Body", 0.0, FloatRange::SymmetricalSkewed { min: -1.0, max: 1.0, factor: 1.0, center: 0.0 })
                 .with_unit("%")
@@ -288,7 +288,7 @@ impl Default for ClearerVoiceParams {
                 .with_string_to_value(formatters::s2v_f32_percentage()),
 
             reverb_decay: EnumParam::new("Reverb Decay", ReverbDecay::Medium),
-            plosive_guard: BoolParam::new("Plosive Guard", true),
+            plosive_guard: BoolParam::new("Plosive Guard", false),
             solo_deess: BoolParam::new("Solo De-Ess Band", false),
             solo_demud: BoolParam::new("Solo De-Mud Band", false),
         }
