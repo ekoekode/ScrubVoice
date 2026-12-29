@@ -192,7 +192,7 @@ pub struct ClearerVoiceParams {
 impl Default for ClearerVoiceParams {
     fn default() -> Self {
         Self {
-            editor_state: EguiState::from_size(820, 520),
+            editor_state: EguiState::from_size(640, 420),
 
             background: FloatParam::new("Clean (AI)", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit("%")

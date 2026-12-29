@@ -2,7 +2,8 @@ use nih_plug::prelude::*;
 use nih_plug_egui::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use std::f32::consts::PI;
 
-/// Custom rotary knob with value arc, optional reduction ring, and double-click reset.
+/// Refined Apple-style rotary dial with smooth arc, optional live reduction halo,
+/// subtle inner ring, fine-drag (Shift), and double-click reset.
 pub fn rotary_knob(
     ui: &mut egui::Ui,
     setter: &ParamSetter,
@@ -13,7 +14,7 @@ pub fn rotary_knob(
     reduction: f32,
     dimmed: bool,
 ) -> egui::Response {
-    let total_size = Vec2::new(size + 28.0, size + 38.0);
+    let total_size = Vec2::new(size + 26.0, size + 36.0);
     let (rect, response) = ui.allocate_exact_size(total_size, Sense::click_and_drag());
 
     if response.drag_started() {
@@ -23,7 +24,7 @@ pub fn rotary_knob(
         let sensitivity = if ui.input(|i| i.modifiers.shift) {
             0.0015
         } else {
-            0.0055
+            0.005
         };
         let delta = -response.drag_delta().y * sensitivity;
         let next = (param.unmodulated_normalized_value() + delta).clamp(0.0, 1.0);
@@ -40,20 +41,18 @@ pub fn rotary_knob(
 
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let center = Pos2::new(rect.center().x, rect.top() + size * 0.5 + 4.0);
-        let radius = size * 0.42;
-
+        let center = Pos2::new(rect.center().x, rect.top() + size * 0.5 + 2.0);
+        let radius = size * 0.40;
         let active_color = if dimmed {
-            Color32::from_gray(95)
+            Color32::from_rgb(78, 82, 92)
         } else {
             accent
         };
 
-        // Background disc
-        painter.circle_filled(center, radius, Color32::from_rgb(38, 41, 49));
-        painter.circle_stroke(center, radius, Stroke::new(1.5_f32, Color32::from_rgb(60, 65, 76)));
+        // Subtle elevated disc
+        painter.circle_filled(center, radius, Color32::from_rgb(31, 34, 41));
+        painter.circle_stroke(center, radius, Stroke::new(1.0_f32, Color32::from_rgb(52, 56, 67)));
 
-        // Arc angles (135 deg to 405 deg)
         let start = PI * 0.75;
         let sweep = PI * 1.5;
         let norm = param.modulated_normalized_value();
@@ -63,61 +62,84 @@ pub fn rotary_knob(
         draw_arc(
             painter,
             center,
-            radius + 5.0,
+            radius + 6.0,
             start,
             start + sweep,
-            Stroke::new(4.0_f32, Color32::from_rgb(52, 56, 66)),
+            Stroke::new(3.5_f32, Color32::from_rgb(44, 48, 57)),
         );
 
         // Value arc
-        if norm > 0.001 {
-            draw_arc(painter, center, radius + 5.0, start, end, Stroke::new(4.0_f32, active_color));
-        }
-
-        // Optional live reduction outer halo
-        if reduction > 0.01 && !dimmed {
-            let red_sweep = (reduction.clamp(0.0, 1.0)) * sweep * 0.5;
+        if norm > 0.002 {
             draw_arc(
                 painter,
                 center,
-                radius + 10.0,
-                start + sweep - red_sweep,
-                start + sweep,
-                Stroke::new(2.0_f32, Color32::from_rgba_unmultiplied(232, 99, 90, 210)),
+                radius + 6.0,
+                start,
+                end,
+                Stroke::new(3.5_f32, active_color),
             );
         }
 
-        // Indicator line
-        let angle = end;
+        // Subtle outer live-reduction halo
+        if reduction > 0.015 && !dimmed {
+            let red_sweep = (reduction.clamp(0.0, 1.0)) * sweep * 0.45;
+            draw_arc(
+                painter,
+                center,
+                radius + 10.5,
+                start + sweep - red_sweep,
+                start + sweep,
+                Stroke::new(1.8_f32, Color32::from_rgba_unmultiplied(240, 108, 96, 195)),
+            );
+        }
+
+        // Clean dot/line indicator
         let inner = Pos2::new(
-            center.x + angle.cos() * (radius * 0.35),
-            center.y + angle.sin() * (radius * 0.35),
+            center.x + end.cos() * (radius * 0.48),
+            center.y + end.sin() * (radius * 0.48),
         );
         let outer = Pos2::new(
-            center.x + angle.cos() * (radius * 0.85),
-            center.y + angle.sin() * (radius * 0.85),
+            center.x + end.cos() * (radius * 0.80),
+            center.y + end.sin() * (radius * 0.80),
         );
-        painter.line_segment([inner, outer], Stroke::new(2.5_f32, active_color));
+        painter.line_segment([inner, outer], Stroke::new(2.2_f32, active_color));
 
-        // Label + formatted value
+        // Center percentage inside large hero dial
+        if size >= 90.0 {
+            painter.text(
+                center,
+                egui::Align2::CENTER_CENTER,
+                param.to_string(),
+                egui::FontId::monospace(15.0),
+                if dimmed {
+                    Color32::from_rgb(105, 110, 122)
+                } else {
+                    Color32::from_rgb(240, 243, 248)
+                },
+            );
+        }
+
+        // Label below
         painter.text(
-            Pos2::new(rect.center().x, rect.bottom() - 18.0),
+            Pos2::new(rect.center().x, rect.bottom() - if size >= 90.0 { 10.0 } else { 17.0 }),
             egui::Align2::CENTER_CENTER,
             label,
-            egui::FontId::proportional(if size >= 64.0 { 13.5 } else { 11.5 }),
+            egui::FontId::proportional(if size >= 90.0 { 13.5 } else { 11.5 }),
             if dimmed {
-                Color32::from_gray(115)
+                Color32::from_rgb(108, 113, 125)
             } else {
-                Color32::from_rgb(225, 229, 236)
+                Color32::from_rgb(228, 232, 240)
             },
         );
-        painter.text(
-            Pos2::new(rect.center().x, rect.bottom() - 4.0),
-            egui::Align2::CENTER_CENTER,
-            param.to_string(),
-            egui::FontId::monospace(10.5),
-            Color32::from_rgb(155, 162, 174),
-        );
+        if size < 90.0 {
+            painter.text(
+                Pos2::new(rect.center().x, rect.bottom() - 4.0),
+                egui::Align2::CENTER_CENTER,
+                param.to_string(),
+                egui::FontId::monospace(10.0),
+                Color32::from_rgb(138, 145, 158),
+            );
+        }
     }
 
     response
@@ -131,7 +153,7 @@ fn draw_arc(
     end: f32,
     stroke: Stroke,
 ) {
-    let steps = 28;
+    let steps = 32;
     let pts: Vec<Pos2> = (0..=steps)
         .map(|i| {
             let t = i as f32 / steps as f32;
@@ -142,18 +164,18 @@ fn draw_arc(
     painter.add(egui::Shape::line(pts, stroke));
 }
 
-/// Compact vertical peak meter.
+/// Minimalist slim vertical peak meter.
 pub fn level_meter(ui: &mut egui::Ui, label: &str, level_0_to_1: f32, height: f32) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(18.0, height + 16.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(14.0, height + 16.0), Sense::hover());
     if !ui.is_rect_visible(rect) {
         return;
     }
     let bar = Rect::from_min_size(
         Pos2::new(rect.left() + 4.0, rect.top()),
-        Vec2::new(10.0, height),
+        Vec2::new(6.0, height),
     );
     let painter = ui.painter();
-    painter.rect_filled(bar, 3.0, Color32::from_rgb(30, 33, 40));
+    painter.rect_filled(bar, 3.0, Color32::from_rgb(29, 32, 39));
 
     let clamped = level_0_to_1.clamp(0.0, 1.0);
     let fill_h = bar.height() * clamped;
@@ -162,18 +184,18 @@ pub fn level_meter(ui: &mut egui::Ui, label: &str, level_0_to_1: f32, height: f3
         Pos2::new(bar.right(), bar.bottom()),
     );
     let color = if clamped > 0.92 {
-        Color32::from_rgb(232, 99, 90)
+        Color32::from_rgb(240, 108, 96)
     } else if clamped > 0.72 {
-        Color32::from_rgb(240, 169, 78)
+        Color32::from_rgb(242, 180, 92)
     } else {
-        Color32::from_rgb(89, 209, 158)
+        Color32::from_rgb(92, 214, 162)
     };
     painter.rect_filled(fill, 3.0, color);
     painter.text(
-        Pos2::new(rect.center().x, rect.bottom() - 6.0),
+        Pos2::new(rect.center().x, rect.bottom() - 5.0),
         egui::Align2::CENTER_CENTER,
         label,
-        egui::FontId::monospace(9.5),
-        Color32::from_rgb(145, 152, 165),
+        egui::FontId::monospace(9.0),
+        Color32::from_rgb(112, 118, 130),
     );
 }

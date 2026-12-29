@@ -72,445 +72,365 @@ pub fn create(
         |_, _| {},
         move |egui_ctx, setter, _state| {
             let mut visuals = egui::Visuals::dark();
-            visuals.panel_fill = Color32::from_rgb(24, 26, 31);
+            visuals.panel_fill = Color32::from_rgb(21, 22, 26);
+            visuals.widgets.inactive.bg_fill = Color32::from_rgb(33, 36, 44);
+            visuals.widgets.hovered.bg_fill = Color32::from_rgb(44, 48, 58);
+            visuals.selection.bg_fill = Color32::from_rgb(62, 198, 224);
             egui_ctx.set_visuals(visuals);
 
-            let bg_color = Color32::from_rgb(62, 198, 224);
-            let rev_color = Color32::from_rgb(240, 169, 78);
-            let voice_color = Color32::from_rgb(89, 209, 158);
-            let invert_color = Color32::from_rgb(232, 99, 90);
+            let cyan = Color32::from_rgb(62, 198, 224);
+            let mint = Color32::from_rgb(92, 214, 162);
+            let amber = Color32::from_rgb(242, 180, 92);
+            let coral = Color32::from_rgb(240, 108, 96);
+            let subtle = Color32::from_rgb(138, 145, 158);
 
-            egui::CentralPanel::default().show(egui_ctx, |ui| {
-                // --- Top Header Bar ---
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new("CLEARER VOICE")
-                            .size(16.0)
-                            .strong()
-                            .color(Color32::from_rgb(238, 241, 246)),
-                    );
-                    ui.add_space(10.0);
+            egui::CentralPanel::default()
+                .frame(egui::Frame::central_panel(&egui_ctx.style()).inner_margin(egui::Margin::same(18)))
+                .show(egui_ctx, |ui| {
+                    // ── TOP BAR (minimal, 3 balanced zones) ─────────────────────
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("Clearer Voice")
+                                .size(15.5)
+                                .strong()
+                                .color(Color32::from_rgb(240, 243, 248)),
+                        );
 
-                    // Voice Profile selector
-                    let current_profile = params.voice_profile.value();
-                    egui::ComboBox::from_id_salt("profile_select")
-                        .selected_text(format!("{current_profile:?}"))
-                        .width(140.0)
-                        .show_ui(ui, |ui| {
-                            for prof in VoiceProfile::ALL {
+                        ui.add_space(16.0);
+
+                        // Segmented AI Engine switcher
+                        let mode = params.backend_mode.value();
+                        egui::Frame::new()
+                            .fill(Color32::from_rgb(29, 32, 39))
+                            .corner_radius(7.0)
+                            .inner_margin(egui::Margin::symmetric(3, 2))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 2.0;
+                                    if ui
+                                        .selectable_label(mode == BackendMode::FastDfn3, "Fast")
+                                        .on_hover_text("DeepFilterNet 3 — low CPU noise removal")
+                                        .clicked()
+                                    {
+                                        setter.set_parameter(&params.backend_mode, BackendMode::FastDfn3);
+                                    }
+                                    if ui
+                                        .selectable_label(mode == BackendMode::HqOnnx, "HQ")
+                                        .on_hover_text("DPDFNet 48 kHz ONNX — heavier neural cleanup")
+                                        .clicked()
+                                    {
+                                        setter.set_parameter(&params.backend_mode, BackendMode::HqOnnx);
+                                    }
+                                });
+                            });
+
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+
+                            let bypassed = params.bypass.value();
+                            if ui
+                                .selectable_label(bypassed, egui::RichText::new("Bypass").size(12.0))
+                                .clicked()
+                            {
+                                setter.set_parameter(&params.bypass, !bypassed);
+                            }
+
+                            if let Ok(mut st) = ui_state.lock() {
+                                let label = if st.active_slot_b { "B" } else { "A" };
                                 if ui
-                                    .selectable_label(current_profile == prof, format!("{prof:?}"))
+                                    .button(egui::RichText::new(label).size(12.0))
+                                    .on_hover_text("Compare A / B snapshot")
                                     .clicked()
                                 {
-                                    setter.begin_set_parameter(&params.voice_profile);
-                                    setter.set_parameter(&params.voice_profile, prof);
-                                    setter.end_set_parameter(&params.voice_profile);
+                                    let cur = Snapshot {
+                                        background: params.background.value(),
+                                        reverb: params.reverb.value(),
+                                        voice: params.voice.value(),
+                                        warmth: params.warmth.value(),
+                                        breath: params.breath.value(),
+                                        mix: params.mix.value(),
+                                    };
+                                    if st.active_slot_b {
+                                        st.slot_b = cur;
+                                        st.active_slot_b = false;
+                                    } else {
+                                        st.slot_a = cur;
+                                        st.active_slot_b = true;
+                                    }
+                                    let load = if st.active_slot_b { st.slot_b } else { st.slot_a };
+                                    setter.set_parameter(&params.background, load.background);
+                                    setter.set_parameter(&params.reverb, load.reverb);
+                                    setter.set_parameter(&params.voice, load.voice);
+                                    setter.set_parameter(&params.warmth, load.warmth);
+                                    setter.set_parameter(&params.breath, load.breath);
+                                    setter.set_parameter(&params.mix, load.mix);
                                 }
+                            }
+
+                            let inv = params.invert.value();
+                            if ui
+                                .selectable_label(
+                                    inv,
+                                    egui::RichText::new("Invert")
+                                        .size(12.0)
+                                        .color(if inv { coral } else { subtle }),
+                                )
+                                .on_hover_text("Hear only what is being removed (dry − wet)")
+                                .clicked()
+                            {
+                                setter.set_parameter(&params.invert, !inv);
+                            }
+                        });
+                    });
+
+                    ui.add_space(22.0);
+
+                    // ── HERO CENTER STAGE (calm, spacious, unmistakable) ────────
+                    ui.horizontal(|ui| {
+                        knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 152.0);
+
+                        ui.add_space(34.0);
+
+                        // Voice (optional DSP polish — left)
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(26.0);
+                            let v_off = params.voice_bypass.value();
+                            knobs::rotary_knob(
+                                ui,
+                                setter,
+                                &params.voice,
+                                "Voice",
+                                mint,
+                                72.0,
+                                meters.voice_reduction.load(Ordering::Relaxed),
+                                v_off,
+                            )
+                            .on_hover_text("Optional EQ, de-esser & gated leveler");
+                            if ui
+                                .selectable_label(!v_off, egui::RichText::new(if v_off { "Off" } else { "On" }).size(11.0))
+                                .clicked()
+                            {
+                                setter.set_parameter(&params.voice_bypass, !v_off);
                             }
                         });
 
-                    // Fast (DFN3) vs HQ (ONNX)
-                    let mode = params.backend_mode.value();
-                    let fast_btn = ui.selectable_label(mode == BackendMode::FastDfn3, "Fast");
-                    let hq_btn = ui.selectable_label(mode == BackendMode::HqOnnx, "HQ");
-                    if fast_btn.clicked() {
-                        setter.begin_set_parameter(&params.backend_mode);
-                        setter.set_parameter(&params.backend_mode, BackendMode::FastDfn3);
-                        setter.end_set_parameter(&params.backend_mode);
-                    }
-                    if hq_btn.clicked() {
-                        setter.begin_set_parameter(&params.backend_mode);
-                        setter.set_parameter(&params.backend_mode, BackendMode::HqOnnx);
-                        setter.end_set_parameter(&params.backend_mode);
-                    }
+                        ui.add_space(38.0);
 
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // Bypass
-                        let bypassed = params.bypass.value();
-                        if ui
-                            .selectable_label(bypassed, egui::RichText::new("Bypass").small())
-                            .clicked()
-                        {
-                            setter.begin_set_parameter(&params.bypass);
-                            setter.set_parameter(&params.bypass, !bypassed);
-                            setter.end_set_parameter(&params.bypass);
-                        }
+                        // Hero Clean Dial (center — primary AI control)
+                        ui.vertical_centered(|ui| {
+                            let c_off = params.background_bypass.value();
+                            knobs::rotary_knob(
+                                ui,
+                                setter,
+                                &params.background,
+                                "Clean",
+                                cyan,
+                                124.0,
+                                meters.bg_reduction.load(Ordering::Relaxed),
+                                c_off,
+                            )
+                            .on_hover_text("AI noise removal strength (0–30 dB natural cap)");
+                            if ui
+                                .selectable_label(!c_off, egui::RichText::new(if c_off { "Off" } else { "On" }).size(11.0))
+                                .clicked()
+                            {
+                                setter.set_parameter(&params.background_bypass, !c_off);
+                            }
+                        });
 
-                        // Match Loudness
-                        let matched = params.match_loudness.value();
-                        if ui
-                            .selectable_label(matched, egui::RichText::new("Match").small())
-                            .clicked()
-                        {
-                            setter.begin_set_parameter(&params.match_loudness);
-                            setter.set_parameter(&params.match_loudness, !matched);
-                            setter.end_set_parameter(&params.match_loudness);
-                        }
+                        ui.add_space(38.0);
 
-                        // A/B snapshot toggle
-                        if let Ok(mut st) = ui_state.lock() {
-                            let label = if st.active_slot_b { "Slot B" } else { "Slot A" };
-                            if ui.button(label).clicked() {
-                                let cur = Snapshot {
-                                    background: params.background.value(),
-                                    reverb: params.reverb.value(),
-                                    voice: params.voice.value(),
-                                    warmth: params.warmth.value(),
-                                    breath: params.breath.value(),
-                                    mix: params.mix.value(),
-                                };
-                                if st.active_slot_b {
-                                    st.slot_b = cur;
-                                    st.active_slot_b = false;
-                                } else {
-                                    st.slot_a = cur;
-                                    st.active_slot_b = true;
+                        // Mix (right)
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(26.0);
+                            knobs::rotary_knob(
+                                ui,
+                                setter,
+                                &params.mix,
+                                "Mix",
+                                Color32::from_rgb(176, 184, 198),
+                                72.0,
+                                0.0,
+                                false,
+                            )
+                            .on_hover_text("Blend between dry and processed audio");
+                        });
+
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            knobs::level_meter(ui, "OUT", meters.out_peak.load(Ordering::Relaxed), 152.0);
+                        });
+                    });
+
+                    // Compact Invert Scope pill row appears ONLY when Invert is active
+                    if params.invert.value() {
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("Listen:").size(11.5).color(coral));
+                            let cur_s = params.invert_scope.value();
+                            for (sc, label) in [
+                                (InvertScope::FullChain, "All"),
+                                (InvertScope::Background, "Noise"),
+                                (InvertScope::Reverb, "Room"),
+                                (InvertScope::Voice, "Voice"),
+                            ] {
+                                if ui.selectable_label(cur_s == sc, label).clicked() {
+                                    setter.set_parameter(&params.invert_scope, sc);
                                 }
-                                let load = if st.active_slot_b { st.slot_b } else { st.slot_a };
-                                setter.set_parameter(&params.background, load.background);
-                                setter.set_parameter(&params.reverb, load.reverb);
-                                setter.set_parameter(&params.voice, load.voice);
-                                setter.set_parameter(&params.warmth, load.warmth);
-                                setter.set_parameter(&params.breath, load.breath);
-                                setter.set_parameter(&params.mix, load.mix);
+                            }
+                        });
+                    }
+
+                    ui.add_space(22.0);
+                    ui.separator();
+                    ui.add_space(10.0);
+
+                    // ── SLIM BOTTOM DOCK (progressive disclosure) ───────────────
+                    let mut open = meters.show_advanced.load(Ordering::Relaxed);
+                    ui.horizontal(|ui| {
+                        // Voice profile picker
+                        let current_profile = params.voice_profile.value();
+                        egui::ComboBox::from_id_salt("profile_select")
+                            .selected_text(format!("{current_profile:?}"))
+                            .width(126.0)
+                            .show_ui(ui, |ui| {
+                                for prof in VoiceProfile::ALL {
+                                    if ui
+                                        .selectable_label(current_profile == prof, format!("{prof:?}"))
+                                        .clicked()
+                                    {
+                                        setter.set_parameter(&params.voice_profile, prof);
+                                    }
+                                }
+                            });
+
+                        ui.add_space(12.0);
+
+                        // Capture-on-Play pill
+                        let analyze = params.analyze_capture.value();
+                        let rec = capture.is_recording.load(Ordering::Relaxed);
+                        let cap_s = capture.captured_seconds();
+                        let max_s = capture.max_seconds().max(1.0);
+                        let lbl = if rec {
+                            egui::RichText::new("● Capturing").color(coral).strong().size(12.0)
+                        } else if analyze {
+                            egui::RichText::new("Armed").color(amber).size(12.0)
+                        } else {
+                            egui::RichText::new("Capture").size(12.0)
+                        };
+                        if ui
+                            .selectable_label(analyze, lbl)
+                            .on_hover_text("Capture incoming audio while playing (for speaker export)")
+                            .clicked()
+                        {
+                            setter.set_parameter(&params.analyze_capture, !analyze);
+                        }
+
+                        if analyze || cap_s > 0.05 {
+                            ui.add(
+                                egui::ProgressBar::new((cap_s / max_s).clamp(0.0, 1.0))
+                                    .desired_width(110.0)
+                                    .text(format!("{cap_s:.1}s")),
+                            );
+                        }
+                        if cap_s > 0.05 {
+                            if ui.small_button("Export").on_hover_text("Save WAV capture").clicked() {
+                                capture.separate_requested.store(true, Ordering::Release);
+                            }
+                            if ui.small_button("×").on_hover_text("Clear capture").clicked() {
+                                capture.clear_requested.store(true, Ordering::Release);
                             }
                         }
 
-                        // Invert Effect toggle
-                        let inv = params.invert.value();
-                        let inv_text = egui::RichText::new("INVERT")
-                            .strong()
-                            .color(if inv { invert_color } else { Color32::from_gray(205) });
-                        if ui.selectable_label(inv, inv_text).clicked() {
-                            setter.begin_set_parameter(&params.invert);
-                            setter.set_parameter(&params.invert, !inv);
-                            setter.end_set_parameter(&params.invert);
-                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .button(if open { "Less ▴" } else { "More ▾" })
+                                .clicked()
+                            {
+                                open = !open;
+                                meters.show_advanced.store(open, Ordering::Relaxed);
+                            }
+                        });
                     });
-                });
 
-                ui.add_space(4.0);
-                let active_desc = if params.backend_mode.value() == BackendMode::FastDfn3 {
-                    "Active AI: DeepFilterNet 3 (fast, low-CPU noise removal). All extra DSP starts OFF."
-                } else {
-                    "Active AI: DPDFNet 48 kHz ONNX (heavier neural noise & room cleanup). All extra DSP starts OFF."
-                };
-                ui.label(egui::RichText::new(active_desc).small().weak());
-                ui.add_space(4.0);
-                ui.separator();
-                ui.add_space(10.0);
-
-                // --- Main Hero Section + Meters ---
-                ui.horizontal(|ui| {
-                    knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 118.0);
-                    ui.add_space(18.0);
-
-                    ui.vertical(|ui| {
-                        ui.horizontal(|ui| {
-                            // Clean (single primary DeepFilterNet 3 / DPDFNet AI knob)
-                            ui.vertical(|ui| {
-                                knobs::rotary_knob(
-                                    ui,
-                                    setter,
-                                    &params.background,
-                                    "Clean (AI)",
-                                    bg_color,
-                                    96.0,
-                                    meters.bg_reduction.load(Ordering::Relaxed),
-                                    params.background_bypass.value(),
-                                );
-                                ui.label(egui::RichText::new("Removes noise").small().weak());
+                    // ── EXPANDABLE STUDIO DRAWER (every pro tool, 1 click away) ─
+                    if open {
+                        ui.add_space(12.0);
+                        egui::Frame::new()
+                            .fill(Color32::from_rgb(28, 30, 37))
+                            .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(44, 48, 57)))
+                            .corner_radius(10.0)
+                            .inner_margin(egui::Margin::same(14))
+                            .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    let b = params.background_bypass.value();
-                                    if ui.small_button(if b { "OFF" } else { "ON" }).clicked() {
-                                        setter.set_parameter(&params.background_bypass, !b);
-                                    }
+                                    knobs::rotary_knob(ui, setter, &params.warmth, "Warmth", amber, 44.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.breath, "Breath", cyan, 44.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.reverb, "Room", amber, 44.0, 0.0, params.reverb_bypass.value());
+                                    knobs::rotary_knob(ui, setter, &params.demud_trim, "De-Mud", mint, 44.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.presence_trim, "Presence", mint, 44.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.deess_trim, "De-Ess", mint, 44.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.level_density, "Level", amber, 44.0, 0.0, false);
+                                    knobs::rotary_knob(ui, setter, &params.output_gain_db, "Out", subtle, 44.0, 0.0, false);
                                 });
-                            });
-                            ui.add_space(26.0);
-
-                            // Voice (optional gentle clarity polish — OFF by default)
-                            ui.vertical(|ui| {
-                                knobs::rotary_knob(
-                                    ui,
-                                    setter,
-                                    &params.voice,
-                                    "Voice (DSP)",
-                                    voice_color,
-                                    82.0,
-                                    meters.voice_reduction.load(Ordering::Relaxed),
-                                    params.voice_bypass.value(),
-                                );
-                                ui.label(egui::RichText::new("EQ + de-ess + level").small().weak());
+                                ui.add_space(8.0);
                                 ui.horizontal(|ui| {
-                                    let b = params.voice_bypass.value();
-                                    if ui.small_button(if b { "OFF" } else { "ON" }).clicked() {
-                                        setter.set_parameter(&params.voice_bypass, !b);
-                                    }
-                                });
-                            });
-                            ui.add_space(28.0);
-
-                            // Secondary compact knobs stacked nicely
-                            ui.vertical(|ui| {
-                                ui.horizontal(|ui| {
-                                    knobs::rotary_knob(
-                                        ui,
-                                        setter,
-                                        &params.warmth,
-                                        "Warmth",
-                                        rev_color,
-                                        52.0,
-                                        0.0,
-                                        false,
-                                    );
-                                    ui.add_space(8.0);
-                                    knobs::rotary_knob(
-                                        ui,
-                                        setter,
-                                        &params.breath,
-                                        "Breath",
-                                        bg_color,
-                                        52.0,
-                                        0.0,
-                                        false,
-                                    );
-                                    ui.add_space(8.0);
-                                    knobs::rotary_knob(
-                                        ui,
-                                        setter,
-                                        &params.mix,
-                                        "Mix",
-                                        Color32::from_rgb(176, 186, 204),
-                                        52.0,
-                                        0.0,
-                                        false,
-                                    );
-                                });
-                                ui.add_space(6.0);
-                                ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new("Target:").small().weak());
                                     let cur_t = params.platform_target.value();
-                                    for (t, label) in [
+                                    for (t, lbl) in [
                                         (PlatformTarget::Raw, "Raw"),
-                                        (PlatformTarget::YouTube, "YT -14"),
-                                        (PlatformTarget::Podcast, "Pod -16"),
-                                        (PlatformTarget::Broadcast, "TV -24"),
+                                        (PlatformTarget::YouTube, "-14"),
+                                        (PlatformTarget::Podcast, "-16"),
+                                        (PlatformTarget::Broadcast, "-24"),
                                     ] {
-                                        if ui.selectable_label(cur_t == t, label).clicked() {
+                                        if ui.selectable_label(cur_t == t, lbl).on_hover_text("Target LUFS").clicked() {
                                             setter.set_parameter(&params.platform_target, t);
                                         }
                                     }
-                                });
-                                if params.invert.value() {
-                                    ui.horizontal(|ui| {
-                                        ui.label(
-                                            egui::RichText::new("Invert Scope:")
-                                                .small()
-                                                .color(invert_color),
-                                        );
-                                        let cur_s = params.invert_scope.value();
-                                        for (sc, label) in [
-                                            (InvertScope::FullChain, "Full"),
-                                            (InvertScope::Background, "BG"),
-                                            (InvertScope::Reverb, "Rev"),
-                                            (InvertScope::Voice, "Voice"),
-                                        ] {
-                                            if ui.selectable_label(cur_s == sc, label).clicked() {
-                                                setter.set_parameter(&params.invert_scope, sc);
-                                            }
-                                        }
-                                    });
-                                }
-                            });
-                        });
-                    });
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        knobs::level_meter(ui, "OUT", meters.out_peak.load(Ordering::Relaxed), 118.0);
-                    });
-                });
-
-                ui.add_space(12.0);
-                ui.separator();
-                ui.add_space(8.0);
-
-                // --- Capture-on-Play Analyze Bar (Speaker Isolation) ---
-                egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let analyze = params.analyze_capture.value();
-                        let rec = capture.is_recording.load(Ordering::Relaxed);
-                        let btn_text = if rec {
-                            egui::RichText::new("● CAPTURING").color(invert_color).strong()
-                        } else if analyze {
-                            egui::RichText::new("Analyze (Armed)").color(rev_color).strong()
-                        } else {
-                            egui::RichText::new("Analyze")
-                        };
-                        if ui.selectable_label(analyze, btn_text).clicked() {
-                            setter.begin_set_parameter(&params.analyze_capture);
-                            setter.set_parameter(&params.analyze_capture, !analyze);
-                            setter.end_set_parameter(&params.analyze_capture);
-                        }
-
-                        // Max capture limit selector
-                        let lim = params.capture_limit.value();
-                        for (c, lbl) in [
-                            (CaptureLimit::Sec10, "10s"),
-                            (CaptureLimit::Sec30, "30s"),
-                            (CaptureLimit::Sec60, "60s"),
-                        ] {
-                            if ui.selectable_label(lim == c, lbl).clicked() {
-                                setter.set_parameter(&params.capture_limit, c);
-                            }
-                        }
-
-                        let cap_s = capture.captured_seconds();
-                        let max_s = capture.max_seconds().max(1.0);
-                        let progress = (cap_s / max_s).clamp(0.0, 1.0);
-                        ui.add(
-                            egui::ProgressBar::new(progress)
-                                .desired_width(180.0)
-                                .text(format!("{cap_s:.1}s / {max_s:.0}s")),
-                        );
-
-                        if ui.button("Clear").clicked() {
-                            capture.clear_requested.store(true, Ordering::Release);
-                        }
-                        if ui.button("Separate").clicked() {
-                            capture.separate_requested.store(true, Ordering::Release);
-                        }
-                    });
-                });
-
-                ui.add_space(8.0);
-
-                // --- Collapsible Advanced Drawer ---
-                let mut open = meters.show_advanced.load(Ordering::Relaxed);
-                ui.horizontal(|ui| {
-                    if ui
-                        .button(if open {
-                            "▾ Hide Advanced"
-                        } else {
-                            "▸ Advanced Controls"
-                        })
-                        .clicked()
-                    {
-                        open = !open;
-                        meters.show_advanced.store(open, Ordering::Relaxed);
-                    }
-                    let lat = meters.latency_samples.load(Ordering::Relaxed);
-                    let sr = meters.sample_rate.load(Ordering::Relaxed).max(1.0);
-                    let lat_ms = (lat / sr) * 1000.0;
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "Latency: {lat:.0} smp ({lat_ms:.1} ms)"
-                            ))
-                            .small()
-                            .weak(),
-                        );
-                    });
-                });
-
-                if open {
-                    ui.add_space(6.0);
-                    egui::Frame::group(ui.style()).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.demud_trim,
-                                "De-Mud",
-                                voice_color,
-                                46.0,
-                                0.0,
-                                false,
-                            );
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.presence_trim,
-                                "Presence",
-                                voice_color,
-                                46.0,
-                                0.0,
-                                false,
-                            );
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.deess_trim,
-                                "De-Ess",
-                                voice_color,
-                                46.0,
-                                0.0,
-                                false,
-                            );
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.level_density,
-                                "Level",
-                                rev_color,
-                                46.0,
-                                0.0,
-                                false,
-                            );
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.input_gain_db,
-                                "In Gain",
-                                Color32::from_gray(180),
-                                46.0,
-                                0.0,
-                                false,
-                            );
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.output_gain_db,
-                                "Out Gain",
-                                Color32::from_gray(180),
-                                46.0,
-                                0.0,
-                                false,
-                            );
-
-                            ui.vertical(|ui| {
-                                ui.label(egui::RichText::new("Reverb Decay").small().weak());
-                                let d = params.reverb_decay.value();
-                                ui.horizontal(|ui| {
+                                    ui.add_space(10.0);
+                                    let m = params.match_loudness.value();
+                                    if ui.selectable_label(m, "Match").clicked() {
+                                        setter.set_parameter(&params.match_loudness, !m);
+                                    }
+                                    let pg = params.plosive_guard.value();
+                                    if ui.selectable_label(pg, "Plosives").clicked() {
+                                        setter.set_parameter(&params.plosive_guard, !pg);
+                                    }
+                                    let rb = params.reverb_bypass.value();
+                                    if ui.selectable_label(!rb, "Room DSP").clicked() {
+                                        setter.set_parameter(&params.reverb_bypass, !rb);
+                                    }
+                                    let d = params.reverb_decay.value();
                                     for (v, lbl) in [
                                         (ReverbDecay::Fast, "F"),
                                         (ReverbDecay::Medium, "M"),
                                         (ReverbDecay::Slow, "S"),
                                     ] {
-                                        if ui.selectable_label(d == v, lbl).clicked() {
+                                        if ui.selectable_label(d == v, lbl).on_hover_text("Room decay").clicked() {
                                             setter.set_parameter(&params.reverb_decay, v);
                                         }
                                     }
-                                });
-                                let pg = params.plosive_guard.value();
-                                if ui.selectable_label(pg, "Plosive Guard").clicked() {
-                                    setter.set_parameter(&params.plosive_guard, !pg);
-                                }
-                                ui.horizontal(|ui| {
-                                    let sd = params.solo_demud.value();
-                                    let se = params.solo_deess.value();
-                                    if ui.selectable_label(sd, "Solo Mud").clicked() {
-                                        setter.set_parameter(&params.solo_demud, !sd);
+                                    let lim = params.capture_limit.value();
+                                    for (c, lbl) in [
+                                        (CaptureLimit::Sec10, "10s"),
+                                        (CaptureLimit::Sec30, "30s"),
+                                        (CaptureLimit::Sec60, "60s"),
+                                    ] {
+                                        if ui.selectable_label(lim == c, lbl).on_hover_text("Capture max").clicked() {
+                                            setter.set_parameter(&params.capture_limit, c);
+                                        }
                                     }
-                                    if ui.selectable_label(se, "Solo S").clicked() {
-                                        setter.set_parameter(&params.solo_deess, !se);
-                                    }
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        let lat = meters.latency_samples.load(Ordering::Relaxed);
+                                        let sr = meters.sample_rate.load(Ordering::Relaxed).max(1.0);
+                                        ui.label(
+                                            egui::RichText::new(format!("{:.0} ms", (lat / sr) * 1000.0))
+                                                .monospace()
+                                                .size(11.0)
+                                                .color(subtle),
+                                        );
+                                    });
                                 });
                             });
-                        });
-                    });
-                }
-            });
+                    }
+                });
         },
     )
 }
