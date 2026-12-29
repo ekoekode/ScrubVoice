@@ -44,8 +44,11 @@ impl Leveler {
         } else {
             0.0
         };
-        let makeup_db = curve.target_makeup_db * drive;
-        let target_gain = 10.0_f32.powf((gr_db + makeup_db) / 20.0);
+        // Only apply gentle makeup while actual speech is present (above -38 dBFS)
+        // so noise floors / pauses never swell up loud then slam down.
+        let speech_gate = ((rms_db + 42.0) / 14.0).clamp(0.0, 1.0);
+        let makeup_db = (curve.target_makeup_db * 0.55) * drive * speech_gate;
+        let target_gain = 10.0_f32.powf((gr_db + makeup_db).clamp(-14.0, 4.0) / 20.0);
 
         let coeff = if target_gain < self.gain_smooth { self.gain_atk } else { self.gain_rel };
         self.gain_smooth = coeff * self.gain_smooth + (1.0 - coeff) * target_gain;

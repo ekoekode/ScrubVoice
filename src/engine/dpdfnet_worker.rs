@@ -144,10 +144,7 @@ impl DpdfnetWorker {
 
     pub fn reset(&mut self) {
         self.last_out = 0.0;
-        let prime = self.host_hop * 6;
-        for _ in 0..prime {
-            let _ = self.in_tx.push(0.0);
-        }
+        // Keep prebuffer intact to avoid silent holes on timeline seeks/restarts.
     }
 }
 

@@ -137,13 +137,9 @@ impl Dfn3Worker {
         let rev = reverb.clamp(0.0, 1.0);
         let voi = voice.clamp(0.0, 1.0);
 
-        // Single clean DFN3 curve using upstream tuned defaults (zero threshold mangling = no artifacts).
-        // 0% = bypass, 50% = ~22 dB natural cap, 100% = full uncapped DFN3 cleaning.
-        let atten_db = if bg >= 0.98 {
-            100.0
-        } else {
-            bg * 45.0
-        };
+        // Natural, artifact-free curve: 0% = 0 dB, 50% = ~15 dB, 100% = 30 dB cap.
+        // Capping at 30 dB prevents jarring digital-silence drops ("loud then quiet").
+        let atten_db = bg * 30.0;
         self.atten_lim_db.store(atten_db, Ordering::Relaxed);
         self.reverb_amt.store(rev, Ordering::Relaxed);
         self.voice_amt.store(voi, Ordering::Relaxed);
@@ -167,7 +163,7 @@ impl Dfn3Worker {
     /// Blocking helper for offline tests/benchmarks.
     pub fn process_offline(&mut self, input: &[f32], background_amount: f32) -> Vec<f32> {
         let bg = background_amount.clamp(0.0, 1.0);
-        let atten_db = if bg >= 0.98 { 100.0 } else { bg * 60.0 };
+        let atten_db = bg * 30.0;
         self.atten_lim_db.store(atten_db, Ordering::Relaxed);
         self.reverb_amt.store(0.0, Ordering::Relaxed);
         self.voice_amt.store(0.0, Ordering::Relaxed);
@@ -209,11 +205,7 @@ impl Dfn3Worker {
 
     pub fn reset(&mut self) {
         self.last_out = 0.0;
-        // Re-prime input with silence so playback start/seek stays aligned without draining out_rx dry.
-        let prime = self.host_hop * 6;
-        for _ in 0..prime {
-            let _ = self.in_tx.push(0.0);
-        }
+        // Keep the existing pre-buffered ring intact so seeks/restarts never inject silent holes.
     }
 }
 
