@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clearer Voice: crisp dialogue in one plugin</title>
+<meta name="description" content="A free, open-source Rust VST3/CLAP speech clarity plugin combining DeepFilterNet 3, adaptive de-reverb, voice profiles, Invert/Delta mode, and Capture-on-Play Analyze.">
+<style>
+:root{
+  --ink:#121419; --ink2:#191c23; --card:#1f232c; --line:rgba(255,255,255,.09);
+  --text:#f0f2f5; --mute:#a1a8b5; --faint:#6c7382;
+  --cyan:#3ec6e0; --amber:#f0a94e; --mint:#59d19e; --coral:#e8635a;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--text);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+
+/* ambient glow */
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.42;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+.o1{width:520px;height:520px;background:radial-gradient(circle,#3ec6e0,transparent 70%);top:-140px;left:-120px}
+.o2{width:460px;height:460px;background:radial-gradient(circle,#f0a94e,transparent 70%);top:90px;right:-140px;opacity:.24;animation-delay:-6s}
+.o3{width:420px;height:420px;background:radial-gradient(circle,#59d19e,transparent 70%);top:540px;left:36%;opacity:.16;animation-delay:-11s}
+@keyframes drift{from{transform:translate(-50px,-25px) scale(.92)}to{transform:translate(100px,80px) scale(1.22)}}
+
+/* nav */
+nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);background:rgba(18,20,25,.78);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:28px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:21px;font-weight:600}
+.logo i{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--cyan),var(--mint));display:grid;place-items:center;font-style:normal;font-size:15px;color:#0e1418;font-weight:800;box-shadow:0 6px 20px rgba(62,198,224,.35)}
+.nav .links{display:flex;gap:24px;margin-left:auto;font-size:14.5px;color:var(--mute)}
+.nav .links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;border:1px solid var(--line);transition:.2s;cursor:pointer}
+.btn.pri{background:linear-gradient(135deg,var(--cyan),var(--mint));color:#0d1619;border:0;box-shadow:0 10px 30px rgba(62,198,224,.28)}
+.btn.pri:hover{transform:translateY(-3px);box-shadow:0 18px 42px rgba(62,198,224,.45)}
+.btn.ghost{background:rgba(255,255,255,.04)}
+.btn.ghost:hover{background:rgba(255,255,255,.09)}
+.nav .btn{padding:9px 18px;font-size:14px}
+
+/* hero */
+.hero{position:relative;padding:88px 0 42px;text-align:center;overflow:hidden}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--cyan);background:rgba(62,198,224,.08)}
+.eyebrow b{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint)}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(40px,7vw,80px);line-height:1.05;letter-spacing:-1.4px;margin:22px auto 20px;max-width:14ch}
+h1 em{font-style:italic;background:linear-gradient(100deg,var(--cyan),var(--mint),var(--amber),var(--cyan));background-size:240% 100%;animation:sheen 6s linear infinite;-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes sheen{to{background-position:240% 0}}
+.lead{font-size:clamp(16px,2vw,20px);color:var(--mute);max-width:640px;margin:0 auto 32px}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.trust{display:flex;gap:10px 26px;justify-content:center;flex-wrap:wrap;margin-top:24px;font-size:13.5px;color:var(--faint)}
+.trust span::before{content:"✦";color:var(--amber);margin-right:8px}
+
+/* interactive stage */
+.stage{position:relative;margin:56px auto 0;max-width:960px;text-align:left}
+.win{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#171920;box-shadow:0 40px 110px rgba(0,0,0,.62),0 0 90px rgba(62,198,224,.16)}
+.win .bar{display:flex;gap:7px;align-items:center;padding:11px 16px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--mute)}
+.win .bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.win .bar i:nth-child(2){background:#febc2e}
+.win .bar i:nth-child(3){background:#28c840}
+.win .bar .title{margin-left:10px;font-family:var(--mono);font-size:12px}
+.win .body{padding:24px}
+
+.plug-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.plug-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{font-size:12px;padding:5px 11px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mute);cursor:pointer;font-family:var(--sans)}
+.pill.active{background:var(--cyan);border-color:var(--cyan);color:#0b1417;font-weight:600}
+.pill.inv.active{background:var(--coral);border-color:var(--coral);color:#fff}
+
+.knobs-row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:24px 0 18px;align-items:center;justify-items:center}
+.knob{display:flex;flex-direction:column;align-items:center;gap:6px;user-select:none}
+.knob svg{cursor:ns-resize}
+.knob .lbl{font-size:13px;font-weight:600}
+.knob .val{font-family:var(--mono);font-size:12px;color:var(--mute)}
+
+.cap-strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.22);font-size:12.5px}
+.cap-track{flex:1;min-width:140px;height:18px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid var(--line);position:relative;overflow:hidden}
+.cap-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--mint));transition:width .1s}
+.cap-txt{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:#fff}
+
+/* band */
+.band{border-block:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);margin-top:86px}
+.band .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding-block:34px;text-align:center}
+.band strong{display:block;font-family:var(--serif);font-size:clamp(22px,2.5vw,32px);font-weight:600;background:linear-gradient(120deg,#fff,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.band span{font-size:14px;color:var(--mute)}
+
+/* sections */
+section{position:relative;padding:96px 0}
+.tag{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--cyan);font-weight:600}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4.2vw,50px);line-height:1.1;letter-spacing:-.7px;margin:12px 0 16px}
+p.sub{color:var(--mute);font-size:17.5px;max-width:600px}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}
+.fc{padding:26px 22px;border-radius:18px;background:var(--card);border:1px solid var(--line);transition:.2s}
+.fc:hover{border-color:rgba(62,198,224,.5);transform:translateY(-3px)}
+.fc .ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:18px;margin-bottom:14px;background:rgba(62,198,224,.12);border:1px solid rgba(62,198,224,.28)}
+.fc:nth-child(3n+2) .ic{background:rgba(240,169,78,.12);border-color:rgba(240,169,78,.3)}
+.fc:nth-child(3n) .ic{background:rgba(89,209,158,.12);border-color:rgba(89,209,158,.3)}
+.fc h3{font-family:var(--serif);font-size:20px;margin-bottom:8px}
+.fc p{color:var(--mute);font-size:14.5px}
+
+.chain{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:34px;font-family:var(--mono);font-size:13.5px}
+.chain span{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.chain .arrow{padding:0;border:0;background:none;color:var(--faint)}
+
+pre{background:#151820;border:1px solid var(--line);border-radius:14px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;color:#dbe7f3;margin-top:22px}
+footer{border-top:1px solid var(--line);padding:42px 0;color:var(--faint);font-size:13.5px;text-align:center}
+
+@media(max-width:860px){
+  .nav .links{display:none}
+  .band .wrap{grid-template-columns:repeat(2,1fr)}
+  .grid{grid-template-columns:1fr}
+  .knobs-row{grid-template-columns:1fr;gap:22px}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav">
+    <a class="logo" href="#"><i>CV</i>Clearer Voice</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#chain">Signal Chain</a>
+      <a href="#install">Install</a>
+      <a href="#build">Build</a>
+    </div>
+    <a class="btn pri" href="#install">Get Installer</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="orb o1"></div>
+  <div class="orb o2"></div>
+  <div class="orb o3"></div>
+  <div class="wrap">
+    <span class="eyebrow"><b></b> Open-source Rust VST3 &amp; CLAP • DeepFilterNet 3</span>
+    <h1>Make every voice sound <em>broadcast clear.</em></h1>
+    <p class="lead">One focused speech plugin pairing pure-Rust <strong>DeepFilterNet 3</strong> background suppression with adaptive de-reverb, six voice profiles, exact <strong>Invert / Delta</strong> listening, and Capture-on-Play speaker analysis.</p>
+    <div class="cta">
+      <a class="btn pri" href="#install">Install on macOS</a>
+      <a class="btn ghost" href="#chain">Explore Signal Chain</a>
+    </div>
+    <div class="trust">
+      <span>MIT / Apache-2.0 core</span>
+      <span>29 MB self-contained binary</span>
+      <span>48 kHz neural engine</span>
+      <span>Zero Python or GPU required</span>
+    </div>
+
+    <div class="stage">
+      <div class="win">
+        <div class="bar">
+          <i></i><i></i><i></i>
+          <span class="title">ClearerVoice.vst3 — interactive preview (drag knobs vertically)</span>
+        </div>
+        <div class="body">
+          <div class="plug-top">
+            <div class="plug-controls">
+              <strong style="font-size:13px;letter-spacing:.08em">CLEARER VOICE</strong>
+              <select class="pill" aria-label="Voice Profile">
+                <option>Natural / Podcast</option>
+                <option>Deep / Baritone</option>
+                <option>Bright / Soprano</option>
+                <option>Broadcast / Radio</option>
+                <option>Lavalier Rescue</option>
+                <option>Live / Sermon</option>
+              </select>
+              <button class="pill active" id="m-fast">Fast (DFN3)</button>
+              <button class="pill" id="m-hq">HQ (ONNX)</button>
+            </div>
+            <div class="plug-controls">
+              <button class="pill inv" id="btn-inv">INVERT</button>
+              <button class="pill active">Match</button>
+            </div>
+          </div>
+
+          <div class="knobs-row">
+            <div class="knob" data-label="Background" data-color="#3ec6e0" data-def="45"></div>
+            <div class="knob" data-label="Reverb" data-color="#f0a94e" data-def="25"></div>
+            <div class="knob" data-label="Voice" data-color="#59d19e" data-def="55"></div>
+          </div>
+
+          <div class="cap-strip">
+            <button class="pill" id="cap-btn">Analyze</button>
+            <button class="pill" id="cap-play">▶ Sim Play</button>
+            <div class="cap-track">
+              <div class="cap-fill" id="cap-fill"></div>
+              <div class="cap-txt" id="cap-txt">0.0s / 30s</div>
+            </div>
+            <button class="pill" id="cap-clr">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="band">
+  <div class="wrap">
+    <div><strong>-40.0 dB</strong><span>Measured DFN3 noise drop</span></div>
+    <div><strong>6 Profiles</strong><span>Tuned speech EQ curves</span></div>
+    <div><strong>8 / 8</strong><span>Passing DSP &amp; ML tests</span></div>
+    <div><strong>VST3 + CLAP</strong><span>Ad-hoc signed macOS bundles</span></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <span class="tag">Features</span>
+    <h2>Everything dialogue needs. Nothing it doesn’t.</h2>
+    <p class="sub">Skip chaining six plugins per clip. Three hero knobs handle 90% of voice cleanup, with deep controls tucked cleanly inside an expandable Advanced drawer.</p>
+
+    <div class="grid">
+      <div class="fc">
+        <div class="ic">≈</div>
+        <h3>DeepFilterNet 3 Background</h3>
+        <p>Pure-Rust <code>tract</code> inference running on a lock-free SPSC worker thread with native <code>atten_lim</code> suppression (0–40 dB) so voices stay natural.</p>
+      </div>
+      <div class="fc">
+        <div class="ic">◌</div>
+        <h3>Adaptive De-Reverb</h3>
+        <p>Dedicated transient-vs-tail suppressor that ducks lingering room reflections between syllables, with Fast/Medium/Slow decay settings.</p>
+      </div>
+      <div class="fc">
+        <div class="ic">◉</div>
+        <h3>Voice Macro &amp; Profiles</h3>
+        <p>HPF, dynamic de-mud, warmth shelf, presence tilt, split-band de-esser, breath expander, and RMS leveler across six speaker profiles.</p>
+      </div>
+      <div class="fc">
+        <div class="ic">⊘</div>
+        <h3>Exact Invert / Delta Mode</h3>
+        <p>Latency-aligned dry buffer outputs <code>dry_aligned - wet</code> so you can audition only removed noise, reverb, or mud—or extract room tone.</p>
+      </div>
+      <div class="fc">
+        <div class="ic">●</div>
+        <h3>Capture-on-Play Analyze</h3>
+        <p>Records only while DAW transport plays. Pause, scrub to another speaker, and append up to 10s / 30s / 60s before exporting WAV for separation.</p>
+      </div>
+      <div class="fc">
+        <div class="ic">⇄</div>
+        <h3>Fast / HQ Backend Slot</h3>
+        <p>Bundled <strong>Fast (DFN3)</strong> backend by default, plus a pluggable <strong>HQ</strong> slot that detects <code>dpdfnet.onnx</code> weights on disk.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="chain" style="background:var(--ink2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <span class="tag">Signal Flow</span>
+    <h2>Zero-allocation real-time architecture.</h2>
+    <p class="sub">No mutexes, heap allocations, or ML inference ever touch the DAW audio callback. Latency is reported automatically to the host.</p>
+    <div class="chain">
+      <span>Input Gain</span><span class="arrow">→</span>
+      <span>Plosive Catcher</span><span class="arrow">→</span>
+      <span style="border-color:rgba(62,198,224,.5);color:var(--cyan)">DFN3 Worker</span><span class="arrow">→</span>
+      <span style="border-color:rgba(240,169,78,.5);color:var(--amber)">De-Reverb</span><span class="arrow">→</span>
+      <span style="border-color:rgba(89,209,158,.5);color:var(--mint)">Voice Strip</span><span class="arrow">→</span>
+      <span>Leveler (-1 dBTP)</span><span class="arrow">→</span>
+      <span style="border-color:rgba(232,99,90,.5);color:var(--coral)">Mix / Invert</span>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <span class="tag">Install</span>
+    <h2>macOS Installer &amp; Bundles</h2>
+    <p class="sub">Build the double-clickable <code>ClearerVoice-Installer-0.1.0.pkg</code> package to install both <code>ClearerVoice.vst3</code> and <code>ClearerVoice.clap</code> into your system audio plug-in folders.</p>
+    <pre><code>./scripts/build-installer.sh
+open ../../.cache/ClearerVoice-bundles/ClearerVoice-Installer-0.1.0.pkg</code></pre>
+  </div>
+</section>
+
+<section id="build" style="background:var(--ink2);border-top:1px solid var(--line)">
+  <div class="wrap">
+    <span class="tag">Build From Source</span>
+    <h2>Clean Rust workspace, fast tests.</h2>
+    <pre><code># Run DSP + real DeepFilterNet 3 tests
+CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/clearer-voice-target \
+  cargo test --lib --features dfn3
+
+# Build signed VST3 + CLAP bundles
+./scripts/bundle.sh</code></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Clearer Voice — built in Rust with <code>nih-plug</code>, <code>egui</code>, and <code>DeepFilterNet 3</code>.</div>
+</footer>
+
+<script>
+document.querySelectorAll('.knob').forEach(el => {
+  const lbl = el.dataset.label, col = el.dataset.color;
+  let val = Number(el.dataset.def);
+  const sz = 78, cx = 39, cy = 39, r = 28, s0 = Math.PI * 0.75, sw = Math.PI * 1.5;
+  el.innerHTML = `<svg width="${sz}" height="${sz}">
+    <circle cx="${cx}" cy="${cy}" r="${r-4}" fill="#121419" stroke="rgba(255,255,255,.12)" stroke-width="1.5"/>
+    <path class="bg" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="4" stroke-linecap="round"/>
+    <path class="fg" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/>
+    <line class="nd" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/>
+  </svg><div class="lbl">${lbl}</div><div class="val">${val}%</div>`;
+  const arc = (a,b) => `M ${cx+Math.cos(a)*r} ${cy+Math.sin(a)*r} A ${r} ${r} 0 ${b-a>Math.PI?1:0} 1 ${cx+Math.cos(b)*r} ${cy+Math.sin(b)*r}`;
+  el.querySelector('.bg').setAttribute('d', arc(s0, s0+sw));
+  const fg = el.querySelector('.fg'), nd = el.querySelector('.nd'), vt = el.querySelector('.val');
+  const draw = () => {
+    const e = s0 + sw * (val/100);
+    fg.setAttribute('d', arc(s0, Math.max(s0+0.01, e)));
+    nd.setAttribute('x1', cx + Math.cos(e)*8); nd.setAttribute('y1', cy + Math.sin(e)*8);
+    nd.setAttribute('x2', cx + Math.cos(e)*(r-6)); nd.setAttribute('y2', cy + Math.sin(e)*(r-6));
+    vt.textContent = Math.round(val) + '%';
+  };
+  draw();
+  let drag = false, y0 = 0, v0 = val;
+  el.querySelector('svg').onpointerdown = e => { drag = true; y0 = e.clientY; v0 = val; e.target.setPointerCapture(e.pointerId); };
+  el.querySelector('svg').onpointermove = e => { if (!drag) return; val = Math.max(0, Math.min(100, v0 + (y0 - e.clientY) * 0.6)); draw(); };
+  el.querySelector('svg').onpointerup = () => drag = false;
+  el.querySelector('svg').ondblclick = () => { val = Number(el.dataset.def); draw(); };
+});
+
+const fast = document.getElementById('m-fast'), hq = document.getElementById('m-hq');
+fast.onclick = () => { fast.classList.add('active'); hq.classList.remove('active'); };
+hq.onclick = () => { hq.classList.add('active'); fast.classList.remove('active'); };
+document.getElementById('btn-inv').onclick = e => e.target.classList.toggle('active');
+
+let armed = false, playing = false, sec = 0;
+const cb = document.getElementById('cap-btn'), cp = document.getElementById('cap-play');
+const cf = document.getElementById('cap-fill'), ct = document.getElementById('cap-txt');
+const upd = () => {
+  cf.style.width = Math.min(100, sec / 30 * 100) + '%';
+  ct.textContent = `${sec.toFixed(1)}s / 30s`;
+  cb.textContent = armed && playing ? '● CAPTURING' : (armed ? 'Analyze (Armed)' : 'Analyze');
+  cb.classList.toggle('active', armed);
+  cb.classList.toggle('inv', armed && playing);
+};
+cb.onclick = () => { armed = !armed; upd(); };
+cp.onclick = () => { playing = !playing; cp.textContent = playing ? '⏸ Pause Sim' : '▶ Sim Play'; upd(); };
+document.getElementById('cap-clr').onclick = () => { sec = 0; upd(); };
+setInterval(() => { if (armed && playing && sec < 30) { sec = Math.min(30, sec + 0.1); upd(); } }, 100);
+</script>
+</body>
+</html>
