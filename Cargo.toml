@@ -1,0 +1,28 @@
+[package]
+name = "clearer_voice"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Speech clarity VST3/CLAP plugin with DeepFilterNet 3 backend slot, de-reverb, voice profiles, Invert/Delta mode, and Capture-on-Play Analyze buffer."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# Enable DeepFilterNet 3 (tract) neural worker backend (Phase 2).
+# Keeps default dev builds and DSP null tests fast.
+dfn3 = ["dep:deep_filter", "dep:rubato", "dep:rtrb"]
+
+[dependencies]
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+atomic_float = "0.1"
+
+# Optional Phase 2 neural dependencies (behind `dfn3` feature)
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet.git", optional = true, default-features = false, features = ["tract", "default-model"] }
+rubato = { version = "0.16", optional = true }
+rtrb = { version = "0.3", optional = true }
+
+[dev-dependencies]
+approx = "0.5"

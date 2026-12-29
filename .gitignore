@@ -1,0 +1,9 @@
+/target/
+*.vst3
+*.clap
+*.dylib
+*.so
+*.dll
+.DS_Store
+models/*.onnx
+models/*.tar.gz
