@@ -90,8 +90,18 @@ pub fn create(
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     // ── TOP BAR (minimal, 3 balanced zones) ─────────────────────
                     ui.horizontal(|ui| {
+                        // Crisp vector sponge icon (egui default font lacks color emoji)
+                        let (icon_rect, _) = ui.allocate_exact_size(egui::Vec2::new(20.0, 20.0), egui::Sense::hover());
+                        if ui.is_rect_visible(icon_rect) {
+                            let p = ui.painter();
+                            p.rect_filled(icon_rect, 5.0, cyan);
+                            p.circle_filled(icon_rect.center() + egui::vec2(-4.0, -3.5), 1.8, Color32::from_rgb(198, 146, 36));
+                            p.circle_filled(icon_rect.center() + egui::vec2(4.0, -2.0), 1.4, Color32::from_rgb(198, 146, 36));
+                            p.circle_filled(icon_rect.center() + egui::vec2(-1.5, 4.0), 1.6, Color32::from_rgb(198, 146, 36));
+                            p.circle_filled(icon_rect.center() + egui::vec2(4.5, 4.2), 1.2, Color32::from_rgb(198, 146, 36));
+                        }
                         ui.label(
-                            egui::RichText::new("🧽 ScrubVoice")
+                            egui::RichText::new("ScrubVoice")
                                 .size(15.5)
                                 .strong()
                                 .color(Color32::from_rgb(244, 242, 236)),
@@ -191,82 +201,90 @@ pub fn create(
                         });
                     });
 
-                    ui.add_space(12.0);
+                    ui.add_space(16.0);
 
-                    // ── HERO CENTER STAGE (compact, fits Resolve cleanly) ───────
-                    ui.horizontal(|ui| {
-                        knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 124.0);
+                    // ── HERO CENTER STAGE (fixed grid columns — zero overflow!) ─
+                    let total_w = ui.available_width();
+                    let col_w = ((total_w - 60.0) / 3.0).max(110.0);
+                    ui.horizontal_top(|ui| {
+                        knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 132.0);
+                        ui.add_space(8.0);
 
-                        ui.add_space(16.0);
+                        // Polish (optional DSP — left column)
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(col_w, 148.0),
+                            egui::Layout::top_down(egui::Align::Center),
+                            |ui| {
+                                ui.add_space(18.0);
+                                let v_off = params.voice_bypass.value();
+                                knobs::rotary_knob(
+                                    ui,
+                                    setter,
+                                    &params.voice,
+                                    "Polish",
+                                    mint,
+                                    64.0,
+                                    meters.voice_reduction.load(Ordering::Relaxed),
+                                    v_off,
+                                )
+                                .on_hover_text("Optional EQ, de-esser & gated leveler");
+                                if ui
+                                    .selectable_label(!v_off, egui::RichText::new(if v_off { "Off" } else { "On" }).size(11.0))
+                                    .clicked()
+                                {
+                                    setter.set_parameter(&params.voice_bypass, !v_off);
+                                }
+                            },
+                        );
 
-                        // Polish (optional DSP — left)
-                        ui.vertical_centered(|ui| {
-                            ui.add_space(18.0);
-                            let v_off = params.voice_bypass.value();
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.voice,
-                                "Polish",
-                                mint,
-                                62.0,
-                                meters.voice_reduction.load(Ordering::Relaxed),
-                                v_off,
-                            )
-                            .on_hover_text("Optional EQ, de-esser & gated leveler");
-                            if ui
-                                .selectable_label(!v_off, egui::RichText::new(if v_off { "Off" } else { "On" }).size(11.0))
-                                .clicked()
-                            {
-                                setter.set_parameter(&params.voice_bypass, !v_off);
-                            }
-                        });
+                        // Hero Clean Dial (center column)
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(col_w, 148.0),
+                            egui::Layout::top_down(egui::Align::Center),
+                            |ui| {
+                                let c_off = params.background_bypass.value();
+                                knobs::rotary_knob(
+                                    ui,
+                                    setter,
+                                    &params.background,
+                                    "Clean",
+                                    cyan,
+                                    100.0,
+                                    meters.bg_reduction.load(Ordering::Relaxed),
+                                    c_off,
+                                )
+                                .on_hover_text("AI noise removal strength (0–30 dB natural cap)");
+                                if ui
+                                    .selectable_label(!c_off, egui::RichText::new(if c_off { "Off" } else { "On" }).size(11.0))
+                                    .clicked()
+                                {
+                                    setter.set_parameter(&params.background_bypass, !c_off);
+                                }
+                            },
+                        );
 
-                        ui.add_space(18.0);
+                        // Mix (right column)
+                        ui.allocate_ui_with_layout(
+                            egui::Vec2::new(col_w, 148.0),
+                            egui::Layout::top_down(egui::Align::Center),
+                            |ui| {
+                                ui.add_space(18.0);
+                                knobs::rotary_knob(
+                                    ui,
+                                    setter,
+                                    &params.mix,
+                                    "Mix",
+                                    Color32::from_rgb(176, 184, 198),
+                                    64.0,
+                                    0.0,
+                                    false,
+                                )
+                                .on_hover_text("Blend between dry and processed audio");
+                            },
+                        );
 
-                        // Hero Clean Dial (center — primary AI control)
-                        ui.vertical_centered(|ui| {
-                            let c_off = params.background_bypass.value();
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.background,
-                                "Clean",
-                                cyan,
-                                102.0,
-                                meters.bg_reduction.load(Ordering::Relaxed),
-                                c_off,
-                            )
-                            .on_hover_text("AI noise removal strength (0–30 dB natural cap)");
-                            if ui
-                                .selectable_label(!c_off, egui::RichText::new(if c_off { "Off" } else { "On" }).size(11.0))
-                                .clicked()
-                            {
-                                setter.set_parameter(&params.background_bypass, !c_off);
-                            }
-                        });
-
-                        ui.add_space(18.0);
-
-                        // Mix (right)
-                        ui.vertical_centered(|ui| {
-                            ui.add_space(18.0);
-                            knobs::rotary_knob(
-                                ui,
-                                setter,
-                                &params.mix,
-                                "Mix",
-                                Color32::from_rgb(176, 184, 198),
-                                62.0,
-                                0.0,
-                                false,
-                            )
-                            .on_hover_text("Blend between dry and processed audio");
-                        });
-
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            knobs::level_meter(ui, "OUT", meters.out_peak.load(Ordering::Relaxed), 124.0);
-                        });
+                        ui.add_space(8.0);
+                        knobs::level_meter(ui, "OUT", meters.out_peak.load(Ordering::Relaxed), 132.0);
                     });
 
                     // Compact Invert Scope pill row appears ONLY when Invert is active
