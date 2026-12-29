@@ -10,7 +10,7 @@ CACHE_DIR="$(cd "$REPO_DIR/../.." && pwd)/.cache"
 TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/clearer-voice-target}"
 OUT_DIR="$CACHE_DIR/ClearerVoice-bundles"
 
-FEATURES="${FEATURES:-dfn3}"
+FEATURES="${FEATURES:-dfn3 dpdfnet}"
 PROFILE="release"
 LIB_NAME="libclearer_voice.dylib"
 PLUGIN_NAME="ClearerVoice"
@@ -25,6 +25,8 @@ if [[ ! -f "$DYLIB" ]]; then
   echo "ERROR: Expected built dylib at $DYLIB" >&2
   exit 1
 fi
+
+ORT_DYLIB="$(ls "$TARGET_DIR/$PROFILE"/libonnxruntime*.dylib 2>/dev/null | head -n 1 || true)"
 
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
@@ -54,6 +56,10 @@ EOF
 CLAP_BUNDLE="$OUT_DIR/$PLUGIN_NAME.clap"
 mkdir -p "$CLAP_BUNDLE/Contents/MacOS"
 cp "$DYLIB" "$CLAP_BUNDLE/Contents/MacOS/$PLUGIN_NAME"
+if [[ -n "${ORT_DYLIB:-}" && -f "$ORT_DYLIB" ]]; then
+  cp "$ORT_DYLIB" "$VST3_BUNDLE/Contents/MacOS/"
+  cp "$ORT_DYLIB" "$CLAP_BUNDLE/Contents/MacOS/"
+fi
 cat > "$CLAP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
