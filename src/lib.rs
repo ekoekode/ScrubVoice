@@ -123,9 +123,11 @@ impl Plugin for ClearerVoice {
             .map(|n| n.get() as usize)
             .unwrap_or(2)
             .clamp(1, MAX_CHANNELS);
-        self.fast_backend = Dfn3Backend::new(sr, ch_count);
+        // Use ONE shared worker for speech (2x faster CPU, zero L/R async drift).
+        self.fast_backend = Dfn3Backend::new(sr, 1);
         self.hq_backend = HqOnnxBackend::new();
-        self.hq_backend.init_workers(sr, ch_count);
+        self.hq_backend.init_workers(sr, 1);
+        let _ = ch_count;
         self.plosives = [PlosiveCatcher::new(sr), PlosiveCatcher::new(sr)];
         self.dereverbs = [DeReverb::new(sr), DeReverb::new(sr)];
         self.voice_strips = [VoiceStrip::new(sr), VoiceStrip::new(sr)];
@@ -248,6 +250,27 @@ impl Plugin for ClearerVoice {
 
             let num_ch = channel_samples.len().min(MAX_CHANNELS);
             let mut mono_sum = 0.0_f32;
+            let mut mid_in = 0.0_f32;
+            for (ch, sample) in channel_samples.iter_mut().enumerate() {
+                if ch >= MAX_CHANNELS {
+                    break;
+                }
+                mid_in += *sample;
+            }
+            if num_ch > 0 {
+                mid_in = (mid_in / num_ch as f32) * in_gain;
+            }
+
+            // Single shared AI inference on mono mid-channel (2x faster CPU, zero L/R async drift)
+            let mid_after_plosive = self.plosives[0].process(mid_in, plosive_guard && bg_amt > 0.0001);
+            let (mid_after_bg, bg_red) = if global_bypass {
+                (mid_after_plosive, 0.0)
+            } else if self.active_mode == BackendMode::HqOnnx && self.hq_backend.is_available() {
+                self.hq_backend.process_sample(0, mid_after_plosive, bg_amt, rev_amt, voice_amt)
+            } else {
+                self.fast_backend.process_sample(0, mid_after_plosive, bg_amt, rev_amt, voice_amt)
+            };
+            bg_red_peak = bg_red_peak.max(bg_red);
 
             for (ch, sample) in channel_samples.iter_mut().enumerate() {
                 if ch >= MAX_CHANNELS {
@@ -265,16 +288,8 @@ impl Plugin for ClearerVoice {
                     continue;
                 }
 
-                let gained_in = raw * in_gain;
-                let after_plosive = self.plosives[ch].process(gained_in, plosive_guard && bg_amt > 0.0001);
-
-                // Stage 1: Neural Background/Reverb/Voice conditioning via per-channel DFN3 worker
-                let (after_bg, bg_red) = if self.active_mode == BackendMode::HqOnnx && self.hq_backend.is_available() {
-                    self.hq_backend.process_sample(ch, after_plosive, bg_amt, rev_amt, voice_amt)
-                } else {
-                    self.fast_backend.process_sample(ch, after_plosive, bg_amt, rev_amt, voice_amt)
-                };
-                bg_red_peak = bg_red_peak.max(bg_red);
+                let after_plosive = mid_after_plosive;
+                let after_bg = mid_after_bg;
 
                 // Stage 2: De-Reverb
                 let (after_rev, rev_red) = self.dereverbs[ch].process(after_bg, rev_amt);

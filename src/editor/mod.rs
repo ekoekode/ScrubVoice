@@ -85,8 +85,9 @@ pub fn create(
             let subtle = Color32::from_rgb(138, 145, 158);
 
             egui::CentralPanel::default()
-                .frame(egui::Frame::central_panel(&egui_ctx.style()).inner_margin(egui::Margin::same(18)))
+                .frame(egui::Frame::central_panel(&egui_ctx.style()).inner_margin(egui::Margin::same(12)))
                 .show(egui_ctx, |ui| {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     // ── TOP BAR (minimal, 3 balanced zones) ─────────────────────
                     ui.horizontal(|ui| {
                         ui.label(
@@ -183,17 +184,17 @@ pub fn create(
                         });
                     });
 
-                    ui.add_space(22.0);
+                    ui.add_space(12.0);
 
-                    // ── HERO CENTER STAGE (calm, spacious, unmistakable) ────────
+                    // ── HERO CENTER STAGE (compact, fits Resolve cleanly) ───────
                     ui.horizontal(|ui| {
-                        knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 152.0);
+                        knobs::level_meter(ui, "IN", meters.in_peak.load(Ordering::Relaxed), 124.0);
 
-                        ui.add_space(34.0);
+                        ui.add_space(16.0);
 
                         // Voice (optional DSP polish — left)
                         ui.vertical_centered(|ui| {
-                            ui.add_space(26.0);
+                            ui.add_space(18.0);
                             let v_off = params.voice_bypass.value();
                             knobs::rotary_knob(
                                 ui,
@@ -201,7 +202,7 @@ pub fn create(
                                 &params.voice,
                                 "Voice",
                                 mint,
-                                72.0,
+                                62.0,
                                 meters.voice_reduction.load(Ordering::Relaxed),
                                 v_off,
                             )
@@ -214,7 +215,7 @@ pub fn create(
                             }
                         });
 
-                        ui.add_space(38.0);
+                        ui.add_space(18.0);
 
                         // Hero Clean Dial (center — primary AI control)
                         ui.vertical_centered(|ui| {
@@ -225,7 +226,7 @@ pub fn create(
                                 &params.background,
                                 "Clean",
                                 cyan,
-                                124.0,
+                                102.0,
                                 meters.bg_reduction.load(Ordering::Relaxed),
                                 c_off,
                             )
@@ -238,18 +239,18 @@ pub fn create(
                             }
                         });
 
-                        ui.add_space(38.0);
+                        ui.add_space(18.0);
 
                         // Mix (right)
                         ui.vertical_centered(|ui| {
-                            ui.add_space(26.0);
+                            ui.add_space(18.0);
                             knobs::rotary_knob(
                                 ui,
                                 setter,
                                 &params.mix,
                                 "Mix",
                                 Color32::from_rgb(176, 184, 198),
-                                72.0,
+                                62.0,
                                 0.0,
                                 false,
                             )
@@ -257,7 +258,7 @@ pub fn create(
                         });
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            knobs::level_meter(ui, "OUT", meters.out_peak.load(Ordering::Relaxed), 152.0);
+                            knobs::level_meter(ui, "OUT", meters.out_peak.load(Ordering::Relaxed), 124.0);
                         });
                     });
 
@@ -430,6 +431,7 @@ pub fn create(
                                 });
                             });
                     }
+                    });
                 });
         },
     )

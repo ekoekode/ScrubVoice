@@ -31,7 +31,7 @@ nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de
 atomic_float = "0.1"
 
 # Optional Phase 2 neural dependencies (behind `dfn3` feature)
-deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet.git", tag = "v0.5.6", optional = true, default-features = false, features = ["tract", "default-model"] }
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet.git", tag = "v0.5.6", optional = true, default-features = false, features = ["tract", "default-model-ll"] }
 ndarray = { version = "0.15", optional = true }
 rubato = { version = "=0.14.1", optional = true }
 rtrb = { version = "0.3", optional = true }
