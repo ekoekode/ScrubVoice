@@ -210,13 +210,13 @@ impl Default for ClearerVoiceParams {
 
             reverb_bypass: BoolParam::new("Reverb Bypass", true),
 
-            voice: FloatParam::new("Voice", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
+            voice: FloatParam::new("Polish", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit("%")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage())
                 .with_smoother(SmoothingStyle::Linear(15.0)),
 
-            voice_bypass: BoolParam::new("Voice Bypass", true),
+            voice_bypass: BoolParam::new("Polish Bypass", true),
 
             warmth: FloatParam::new("Warmth / Body", 0.0, FloatRange::SymmetricalSkewed { min: -1.0, max: 1.0, factor: 1.0, center: 0.0 })
                 .with_unit("%")

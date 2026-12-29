@@ -192,7 +192,7 @@ pub fn create(
 
                         ui.add_space(16.0);
 
-                        // Voice (optional DSP polish — left)
+                        // Polish (optional DSP — left)
                         ui.vertical_centered(|ui| {
                             ui.add_space(18.0);
                             let v_off = params.voice_bypass.value();
@@ -200,7 +200,7 @@ pub fn create(
                                 ui,
                                 setter,
                                 &params.voice,
-                                "Voice",
+                                "Polish",
                                 mint,
                                 62.0,
                                 meters.voice_reduction.load(Ordering::Relaxed),
@@ -272,7 +272,7 @@ pub fn create(
                                 (InvertScope::FullChain, "All"),
                                 (InvertScope::Background, "Noise"),
                                 (InvertScope::Reverb, "Room"),
-                                (InvertScope::Voice, "Voice"),
+                                (InvertScope::Voice, "Polish"),
                             ] {
                                 if ui.selectable_label(cur_s == sc, label).clicked() {
                                     setter.set_parameter(&params.invert_scope, sc);
