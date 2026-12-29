@@ -28,6 +28,7 @@ pub struct DpdfnetWorker {
     shutdown: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     latency_samples: usize,
+    #[allow(dead_code)]
     host_hop: usize,
 }
 
@@ -207,6 +208,7 @@ fn run_dpdfnet_loop(
     last_reduction: Arc<AtomicF32>,
     shutdown: Arc<AtomicBool>,
     host_sr: f32,
+    #[allow(dead_code)]
     host_hop: usize,
 ) {
     let window = vorbis_window(WIN_LEN);

@@ -34,6 +34,7 @@ pub struct ClearerVoice {
     fast_backend: Dfn3Backend,
     hq_backend: HqOnnxBackend,
     active_mode: BackendMode,
+    is_offline: bool,
 
     plosives: [PlosiveCatcher; MAX_CHANNELS],
     dereverbs: [DeReverb; MAX_CHANNELS],
@@ -56,6 +57,7 @@ impl Default for ClearerVoice {
             fast_backend: Dfn3Backend::uninitialized(sr),
             hq_backend: HqOnnxBackend::new(),
             active_mode: BackendMode::FastDfn3,
+            is_offline: false,
             plosives: [PlosiveCatcher::new(sr), PlosiveCatcher::new(sr)],
             dereverbs: [DeReverb::new(sr), DeReverb::new(sr)],
             voice_strips: [VoiceStrip::new(sr), VoiceStrip::new(sr)],
@@ -112,6 +114,7 @@ impl Plugin for ClearerVoice {
     ) -> bool {
         let sr = buffer_config.sample_rate.max(1.0);
         self.sample_rate = sr;
+        self.is_offline = buffer_config.process_mode == ProcessMode::Offline;
         self.dry_align = DryAlign::new(MAX_CHANNELS, (sr * 0.5).ceil() as usize + 64);
         self.capture = CaptureBuffer::new(
             sr,
@@ -166,7 +169,16 @@ impl Plugin for ClearerVoice {
             .set_limit_seconds(self.params.capture_limit.value().seconds());
         self.capture.check_ui_requests();
 
-        let requested_mode = self.params.backend_mode.value();
+        let requested_mode = match self.params.backend_mode.value() {
+            BackendMode::Auto => {
+                if self.is_offline && self.hq_backend.is_available() {
+                    BackendMode::HqOnnx
+                } else {
+                    BackendMode::FastDfn3
+                }
+            }
+            other => other,
+        };
         if requested_mode != self.active_mode {
             self.active_mode = requested_mode;
             let lat = self.current_latency();

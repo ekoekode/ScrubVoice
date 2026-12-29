@@ -109,15 +109,22 @@ pub fn create(
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 2.0;
                                     if ui
+                                        .selectable_label(mode == BackendMode::Auto, "Auto")
+                                        .on_hover_text("Fast (DFN3-LL) live, HQ (DPDFNet) on offline render")
+                                        .clicked()
+                                    {
+                                        setter.set_parameter(&params.backend_mode, BackendMode::Auto);
+                                    }
+                                    if ui
                                         .selectable_label(mode == BackendMode::FastDfn3, "Fast")
-                                        .on_hover_text("DeepFilterNet 3 — low CPU noise removal")
+                                        .on_hover_text("DeepFilterNet 3 Low-Latency")
                                         .clicked()
                                     {
                                         setter.set_parameter(&params.backend_mode, BackendMode::FastDfn3);
                                     }
                                     if ui
                                         .selectable_label(mode == BackendMode::HqOnnx, "HQ")
-                                        .on_hover_text("DPDFNet 48 kHz ONNX — heavier neural cleanup")
+                                        .on_hover_text("DPDFNet 48 kHz ONNX")
                                         .clicked()
                                     {
                                         setter.set_parameter(&params.backend_mode, BackendMode::HqOnnx);

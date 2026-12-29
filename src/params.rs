@@ -7,7 +7,9 @@ use crate::profiles::VoiceProfile;
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BackendMode {
     #[default]
-    #[name = "Fast (DFN3)"]
+    #[name = "Auto (Fast Live / HQ Render)"]
+    Auto,
+    #[name = "Fast (DFN3-LL)"]
     FastDfn3,
     #[name = "HQ (DPDFNet / ONNX)"]
     HqOnnx,
@@ -237,7 +239,7 @@ impl Default for ClearerVoiceParams {
                 .with_smoother(SmoothingStyle::Linear(10.0)),
 
             voice_profile: EnumParam::new("Voice Profile", VoiceProfile::Natural),
-            backend_mode: EnumParam::new("Quality Mode", BackendMode::FastDfn3),
+            backend_mode: EnumParam::new("Quality Mode", BackendMode::Auto),
             platform_target: EnumParam::new("Platform Target", PlatformTarget::Raw),
 
             invert: BoolParam::new("Invert Effect", false),
