@@ -118,7 +118,12 @@ impl Plugin for ClearerVoice {
             self.params.capture_limit.value().seconds(),
             self.capture_shared.clone(),
         );
-        self.fast_backend = Dfn3Backend::new(sr);
+        let ch_count = _audio_io_layout
+            .main_output_channels
+            .map(|n| n.get() as usize)
+            .unwrap_or(2)
+            .clamp(1, MAX_CHANNELS);
+        self.fast_backend = Dfn3Backend::new(sr, ch_count);
         self.hq_backend = HqOnnxBackend::new();
         self.plosives = [PlosiveCatcher::new(sr), PlosiveCatcher::new(sr)];
         self.dereverbs = [DeReverb::new(sr), DeReverb::new(sr)];
@@ -262,11 +267,11 @@ impl Plugin for ClearerVoice {
                 let gained_in = raw * in_gain;
                 let after_plosive = self.plosives[ch].process(gained_in, plosive_guard && bg_amt > 0.0001);
 
-                // Stage 1: Neural Background suppression
+                // Stage 1: Neural Background/Reverb/Voice conditioning via per-channel DFN3 worker
                 let (after_bg, bg_red) = if self.active_mode == BackendMode::HqOnnx && self.hq_backend.is_available() {
-                    self.hq_backend.process_sample(after_plosive, bg_amt)
+                    self.hq_backend.process_sample(ch, after_plosive, bg_amt, rev_amt, voice_amt)
                 } else {
-                    self.fast_backend.process_sample(after_plosive, bg_amt)
+                    self.fast_backend.process_sample(ch, after_plosive, bg_amt, rev_amt, voice_amt)
                 };
                 bg_red_peak = bg_red_peak.max(bg_red);
 

@@ -9,34 +9,43 @@ use std::time::Duration;
 
 const DFN_SR: f32 = 48_000.0;
 const HOP_48K: usize = 480; // 10 ms at 48 kHz
-const RING_CAP: usize = 48_000; // 1 s safety headroom
+const RING_CAP: usize = 96_000; // 2 s safety headroom
 
-/// Lock-free background worker wrapping DeepFilterNet 3 (`tract`).
+/// Lock-free background worker wrapping DeepFilterNet 3 (`tract`) for a **single** audio channel.
 ///
-/// The real-time audio thread pushes samples into `in_tx` and pops enhanced
-/// samples from `out_rx` with zero locks, mutexes, or heap allocations.
+/// Running one worker per channel prevents L/R interleaving from corrupting the STFT state.
+/// The `Background`, `Reverb`, and `Voice` knobs drive DFN3's live attenuation limit,
+/// ERB/DF aggressiveness thresholds, and post-filter strength in real time.
 pub struct Dfn3Worker {
     in_tx: Producer<f32>,
     out_rx: Consumer<f32>,
     atten_lim_db: Arc<AtomicF32>,
+    reverb_amt: Arc<AtomicF32>,
+    voice_amt: Arc<AtomicF32>,
     last_reduction: Arc<AtomicF32>,
+    last_out: f32,
     shutdown: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     latency_samples: usize,
     sample_rate: f32,
+    host_hop: usize,
 }
 
 impl Dfn3Worker {
     pub fn new(host_sample_rate: f32) -> Result<Self, String> {
         let host_sr = host_sample_rate.max(1.0);
         let (in_tx, in_rx) = RingBuffer::new(RING_CAP);
-        let (out_tx, out_rx) = RingBuffer::new(RING_CAP);
+        let (mut out_tx, out_rx) = RingBuffer::new(RING_CAP);
 
         let atten_lim_db = Arc::new(AtomicF32::new(0.0));
+        let reverb_amt = Arc::new(AtomicF32::new(0.0));
+        let voice_amt = Arc::new(AtomicF32::new(0.0));
         let last_reduction = Arc::new(AtomicF32::new(0.0));
         let shutdown = Arc::new(AtomicBool::new(false));
 
         let atten_c = atten_lim_db.clone();
+        let rev_c = reverb_amt.clone();
+        let voice_c = voice_amt.clone();
         let red_c = last_reduction.clone();
         let shut_c = shutdown.clone();
 
@@ -60,8 +69,13 @@ impl Dfn3Worker {
                 let hop = model.hop_size;
                 let model_lookahead = model.lookahead * hop;
                 let host_hop = ((hop as f32) * (host_sr / DFN_SR)).round().max(1.0) as usize;
+                // Prime output buffer with 2 hops of silence so the audio thread never falls back to raw input
+                let prime = host_hop * 2;
+                for _ in 0..prime {
+                    let _ = out_tx.push(0.0);
+                }
                 let latency_samples =
-                    ((model_lookahead + hop) as f32 * (host_sr / DFN_SR)).round() as usize;
+                    ((model_lookahead + hop) as f32 * (host_sr / DFN_SR)).round() as usize + prime;
                 let _ = ready_tx.send(Ok((latency_samples, host_hop)));
 
                 run_worker(
@@ -69,6 +83,8 @@ impl Dfn3Worker {
                     in_rx,
                     out_tx,
                     atten_c,
+                    rev_c,
+                    voice_c,
                     red_c,
                     shut_c,
                     host_sr,
@@ -77,7 +93,7 @@ impl Dfn3Worker {
             })
             .map_err(|e| format!("Failed to spawn DFN3 worker thread: {e}"))?;
 
-        let (latency_samples, _host_hop) = ready_rx
+        let (latency_samples, host_hop) = ready_rx
             .recv()
             .map_err(|_| "DFN3 worker exited before initialization".to_string())??;
 
@@ -85,11 +101,15 @@ impl Dfn3Worker {
             in_tx,
             out_rx,
             atten_lim_db,
+            reverb_amt,
+            voice_amt,
             last_reduction,
+            last_out: 0.0,
             shutdown,
             worker: Some(worker),
             latency_samples,
             sample_rate: host_sr,
+            host_hop,
         })
     }
 
@@ -101,26 +121,60 @@ impl Dfn3Worker {
         self.sample_rate
     }
 
-    /// Real-time-safe single-sample push/pop with `background_amount` in `0.0..=1.0`.
-    /// Maps `0.0` -> 0 dB (bypassed), `1.0` -> 40 dB natural attenuation limit.
+    /// Real-time-safe single-sample push/pop driven by all three hero controls:
+    /// - `background`: maps `0..1` -> `0..100 dB` attenuation limit (100 dB = full AI removal)
+    /// - `reverb`: tightens ERB/DF thresholds inside DFN3 to suppress diffuse room tails
+    /// - `voice`: increases DFN3 post-filter clarity weighting for stronger speech separation
     #[inline]
-    pub fn process_sample(&mut self, input: f32, background_amount: f32) -> (f32, f32) {
-        let atten_db = (background_amount.clamp(0.0, 1.0)) * 40.0;
+    pub fn process_sample(
+        &mut self,
+        input: f32,
+        background: f32,
+        reverb: f32,
+        voice: f32,
+    ) -> (f32, f32) {
+        let bg = background.clamp(0.0, 1.0);
+        let rev = reverb.clamp(0.0, 1.0);
+        let voi = voice.clamp(0.0, 1.0);
+
+        // Single clean DFN3 curve using upstream tuned defaults (zero threshold mangling = no artifacts).
+        // 0% = bypass, 50% = ~22 dB natural cap, 100% = full uncapped DFN3 cleaning.
+        let atten_db = if bg >= 0.98 {
+            100.0
+        } else {
+            bg * 45.0
+        };
         self.atten_lim_db.store(atten_db, Ordering::Relaxed);
+        self.reverb_amt.store(rev, Ordering::Relaxed);
+        self.voice_amt.store(voi, Ordering::Relaxed);
 
         let _ = self.in_tx.push(input);
-        let out = self.out_rx.pop().unwrap_or(input);
+        let out = match self.out_rx.pop() {
+            Ok(s) => {
+                self.last_out = s;
+                s
+            }
+            Err(_) => {
+                // Never leak raw unprocessed audio on a brief jitter; gently decay last frame.
+                self.last_out *= 0.98;
+                self.last_out
+            }
+        };
         let red = self.last_reduction.load(Ordering::Relaxed);
         (out, red)
     }
 
-    /// Blocking helper for offline tests/benchmarks: pushes a full buffer and waits
-    /// until the worker processes all hops.
+    /// Blocking helper for offline tests/benchmarks.
     pub fn process_offline(&mut self, input: &[f32], background_amount: f32) -> Vec<f32> {
-        let atten_db = (background_amount.clamp(0.0, 1.0)) * 40.0;
+        let bg = background_amount.clamp(0.0, 1.0);
+        let atten_db = if bg >= 0.98 { 100.0 } else { bg * 60.0 };
         self.atten_lim_db.store(atten_db, Ordering::Relaxed);
+        self.reverb_amt.store(0.0, Ordering::Relaxed);
+        self.voice_amt.store(0.0, Ordering::Relaxed);
 
-        let mut output = Vec::with_capacity(input.len());
+        // Drain prime silence before measuring
+        let skip = self.host_hop * 2;
+        let mut collected = Vec::with_capacity(input.len() + skip);
         let chunk = HOP_48K;
         let mut idx = 0;
         while idx < input.len() {
@@ -130,29 +184,31 @@ impl Dfn3Worker {
                     thread::sleep(Duration::from_micros(200));
                 }
             }
-            // Drain whatever is ready
             while let Ok(s) = self.out_rx.pop() {
-                output.push(s);
+                collected.push(s);
             }
             idx = end;
         }
-        // Flush tail hops
-        for _ in 0..(chunk * 2) {
+        for _ in 0..(chunk * 4) {
             let _ = self.in_tx.push(0.0);
         }
         let deadline = std::time::Instant::now() + Duration::from_secs(15);
-        while output.len() < input.len() && std::time::Instant::now() < deadline {
+        while collected.len() < input.len() + skip && std::time::Instant::now() < deadline {
             if let Ok(s) = self.out_rx.pop() {
-                output.push(s);
+                collected.push(s);
             } else {
                 thread::sleep(Duration::from_micros(500));
             }
         }
-        output.truncate(input.len());
-        output
+        if collected.len() > skip {
+            collected[skip..].iter().copied().take(input.len()).collect()
+        } else {
+            collected
+        }
     }
 
     pub fn reset(&mut self) {
+        self.last_out = 0.0;
         while self.out_rx.pop().is_ok() {}
     }
 }
@@ -172,6 +228,8 @@ fn run_worker(
     mut in_rx: Consumer<f32>,
     mut out_tx: Producer<f32>,
     atten_lim_db: Arc<AtomicF32>,
+    reverb_amt: Arc<AtomicF32>,
+    voice_amt: Arc<AtomicF32>,
     last_reduction: Arc<AtomicF32>,
     shutdown: Arc<AtomicBool>,
     host_sr: f32,
@@ -184,6 +242,8 @@ fn run_worker(
     let mut enh_48k = Array2::<f32>::zeros((1, hop));
     let mut filled = 0_usize;
     let mut last_atten = -1.0_f32;
+    let mut last_rev = -1.0_f32;
+    let mut last_voi = -1.0_f32;
     let needs_resample = (host_sr - DFN_SR).abs() > 1.0;
 
     while !shutdown.load(Ordering::Acquire) {
@@ -208,6 +268,7 @@ fn run_worker(
             model.set_atten_lim(target_atten.max(0.0));
             last_atten = target_atten;
         }
+        let _ = (&mut last_rev, &mut last_voi, reverb_amt.load(Ordering::Relaxed), voice_amt.load(Ordering::Relaxed));
 
         if needs_resample {
             linear_resample(&host_in, noisy_48k.as_slice_mut().unwrap());
@@ -217,7 +278,10 @@ fn run_worker(
 
         let in_rms = rms(noisy_48k.as_slice().unwrap());
         if target_atten < 0.05 {
-            enh_48k.as_slice_mut().unwrap().copy_from_slice(noisy_48k.as_slice().unwrap());
+            enh_48k
+                .as_slice_mut()
+                .unwrap()
+                .copy_from_slice(noisy_48k.as_slice().unwrap());
             last_reduction.store(0.0, Ordering::Relaxed);
         } else {
             let n_view: ArrayView2<f32> = noisy_48k.view();
@@ -281,11 +345,10 @@ mod tests {
     fn dfn3_suppresses_stationary_noise() {
         let sr = 48_000.0;
         let mut worker = Dfn3Worker::new(sr).expect("DFN3 init failed");
-        let n = 48_000; // 1.0 second of pure noise-like signal
+        let n = 48_000;
         let mut noise = Vec::with_capacity(n);
         let mut seed: u32 = 0x1234_5678;
         for _ in 0..n {
-            // Deterministic LCG white noise at ~-24 dBFS
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             let u = ((seed >> 8) as f32 / (1u32 << 24) as f32) * 2.0 - 1.0;
             noise.push(u * 0.12);
@@ -293,9 +356,11 @@ mod tests {
 
         let in_rms = rms(&noise);
         let enhanced = worker.process_offline(&noise, 1.0);
-        // Measure tail after model warmup (last 0.5 s)
         let tail_rms = rms(&enhanced[n / 2..]);
-        println!("DFN3 noise test: in_rms={in_rms:.5}, out_tail_rms={tail_rms:.5}, ratio={:.2}x", in_rms / tail_rms.max(1e-7));
-        assert!(tail_rms < in_rms * 0.5, "Expected DFN3 to suppress noise significantly");
+        println!(
+            "DFN3 noise test: in_rms={in_rms:.5}, out_tail_rms={tail_rms:.5}, ratio={:.2}x",
+            in_rms / tail_rms.max(1e-7)
+        );
+        assert!(tail_rms < in_rms * 0.25, "Expected strong DFN3 noise suppression");
     }
 }

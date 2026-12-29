@@ -243,7 +243,7 @@ impl Default for ClearerVoiceParams {
             invert: BoolParam::new("Invert Effect", false),
             invert_scope: EnumParam::new("Invert Scope", InvertScope::FullChain),
 
-            match_loudness: BoolParam::new("Match Loudness", true),
+            match_loudness: BoolParam::new("Match Loudness", false),
             bypass: BoolParam::new("Bypass", false),
 
             input_gain_db: FloatParam::new(

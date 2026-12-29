@@ -200,15 +200,15 @@ pub fn create(
 
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            // Background
+                            // Clean (single primary DeepFilterNet 3 knob)
                             ui.vertical(|ui| {
                                 knobs::rotary_knob(
                                     ui,
                                     setter,
                                     &params.background,
-                                    "Background",
+                                    "Clean (AI)",
                                     bg_color,
-                                    82.0,
+                                    96.0,
                                     meters.bg_reduction.load(Ordering::Relaxed),
                                     params.background_bypass.value(),
                                 );
@@ -221,28 +221,7 @@ pub fn create(
                             });
                             ui.add_space(26.0);
 
-                            // Reverb
-                            ui.vertical(|ui| {
-                                knobs::rotary_knob(
-                                    ui,
-                                    setter,
-                                    &params.reverb,
-                                    "Reverb",
-                                    rev_color,
-                                    82.0,
-                                    meters.reverb_reduction.load(Ordering::Relaxed),
-                                    params.reverb_bypass.value(),
-                                );
-                                ui.horizontal(|ui| {
-                                    let b = params.reverb_bypass.value();
-                                    if ui.small_button(if b { "Off" } else { "On" }).clicked() {
-                                        setter.set_parameter(&params.reverb_bypass, !b);
-                                    }
-                                });
-                            });
-                            ui.add_space(26.0);
-
-                            // Voice
+                            // Voice (optional gentle clarity polish)
                             ui.vertical(|ui| {
                                 knobs::rotary_knob(
                                     ui,

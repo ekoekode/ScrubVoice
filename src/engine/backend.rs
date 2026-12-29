@@ -10,30 +10,36 @@ pub trait EnhancerBackend: Send {
     fn latency_samples(&self) -> usize;
     fn is_available(&self) -> bool;
     fn reset(&mut self);
-    /// Process a mono sample at the host rate with `background_amount` in `0.0..=1.0`.
+    /// Process a single sample for `ch` with all 3 hero controls in `0.0..=1.0`.
     /// Returns `(processed_sample, reduction_estimate_0_to_1)`.
-    fn process_sample(&mut self, input: f32, background_amount: f32) -> (f32, f32);
+    fn process_sample(
+        &mut self,
+        ch: usize,
+        input: f32,
+        background: f32,
+        reverb: f32,
+        voice: f32,
+    ) -> (f32, f32);
 }
 
-/// Fast (DeepFilterNet 3) backend.
-/// - With `--features dfn3`: runs real `DfTract` inference on a lock-free background thread.
-/// - Without `--features dfn3`: exact passthrough so DSP null tests run instantaneously.
+/// Fast (DeepFilterNet 3) backend with **one independent worker per channel**
+/// so stereo L/R audio never interleaves into a single STFT state.
 pub struct Dfn3Backend {
     latency: usize,
     sample_rate: f32,
     #[cfg(feature = "dfn3")]
-    worker: Option<Dfn3Worker>,
+    workers: Vec<Dfn3Worker>,
 }
 
 impl Dfn3Backend {
-    /// Lightweight constructor (does not spin up the ML thread until `initialize()`).
+    /// Lightweight constructor (does not spin up ML threads until `initialize()`).
     pub fn uninitialized(sample_rate: f32) -> Self {
         #[cfg(feature = "dfn3")]
         {
             Self {
                 latency: 0,
                 sample_rate,
-                worker: None,
+                workers: Vec::new(),
             }
         }
         #[cfg(not(feature = "dfn3"))]
@@ -45,19 +51,26 @@ impl Dfn3Backend {
         }
     }
 
-    pub fn new(sample_rate: f32) -> Self {
+    pub fn new(sample_rate: f32, channels: usize) -> Self {
+        let ch_count = channels.max(1);
         #[cfg(feature = "dfn3")]
         {
-            let worker = Dfn3Worker::new(sample_rate).ok();
-            let latency = worker.as_ref().map(|w| w.latency_samples()).unwrap_or(0);
+            let mut workers = Vec::with_capacity(ch_count);
+            for _ in 0..ch_count {
+                if let Ok(w) = Dfn3Worker::new(sample_rate) {
+                    workers.push(w);
+                }
+            }
+            let latency = workers.first().map(|w| w.latency_samples()).unwrap_or(0);
             Self {
                 latency,
                 sample_rate,
-                worker,
+                workers,
             }
         }
         #[cfg(not(feature = "dfn3"))]
         {
+            let _ = ch_count;
             Self {
                 latency: 0,
                 sample_rate,
@@ -82,7 +95,7 @@ impl EnhancerBackend for Dfn3Backend {
     fn is_available(&self) -> bool {
         #[cfg(feature = "dfn3")]
         {
-            self.worker.is_some()
+            !self.workers.is_empty()
         }
         #[cfg(not(feature = "dfn3"))]
         {
@@ -92,17 +105,24 @@ impl EnhancerBackend for Dfn3Backend {
 
     fn reset(&mut self) {
         #[cfg(feature = "dfn3")]
-        if let Some(w) = &mut self.worker {
+        for w in &mut self.workers {
             w.reset();
         }
     }
 
-    fn process_sample(&mut self, input: f32, background_amount: f32) -> (f32, f32) {
+    fn process_sample(
+        &mut self,
+        ch: usize,
+        input: f32,
+        background: f32,
+        reverb: f32,
+        voice: f32,
+    ) -> (f32, f32) {
         #[cfg(feature = "dfn3")]
-        if let Some(w) = &mut self.worker {
-            return w.process_sample(input, background_amount);
+        if let Some(w) = self.workers.get_mut(ch) {
+            return w.process_sample(input, background, reverb, voice);
         }
-        let _ = background_amount;
+        let _ = (ch, background, reverb, voice);
         (input, 0.0)
     }
 }
@@ -158,7 +178,14 @@ impl EnhancerBackend for HqOnnxBackend {
 
     fn reset(&mut self) {}
 
-    fn process_sample(&mut self, input: f32, _background_amount: f32) -> (f32, f32) {
+    fn process_sample(
+        &mut self,
+        _ch: usize,
+        input: f32,
+        _background: f32,
+        _reverb: f32,
+        _voice: f32,
+    ) -> (f32, f32) {
         (input, 0.0)
     }
 }
